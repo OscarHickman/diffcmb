@@ -482,3 +482,23 @@ def test_rescale_move_preserves_stationary_distribution_with_proper_prior():
     )
     np.testing.assert_allclose(tst.mean(), ref.mean(), atol=0.05)
     np.testing.assert_allclose(tst.std(), ref.std(), rtol=0.20)
+
+
+def test_rescale_metadata_check_refuses_pre_fix_chains(tmp_path):
+    """Chains made with the move before the 2026-11-28 prior fix carry no
+    `phi_rescale_move_version`; every reader must refuse them."""
+    from rescale_guard import PHI_RESCALE_MOVE_VERSION, require_valid_phi_rescale
+
+    def chain(**kw):
+        f = tmp_path / f"c{len(list(tmp_path.iterdir()))}.npz"
+        np.savez(f, lmax=5, **kw)
+        return np.load(f)
+
+    require_valid_phi_rescale(chain(), "old-format chain, no move keys")
+    require_valid_phi_rescale(chain(phi_rescale_move=False), "move off")
+    require_valid_phi_rescale(
+        chain(phi_rescale_move=True, phi_rescale_move_version=PHI_RESCALE_MOVE_VERSION), "fixed")
+    with pytest.raises(ValueError, match="before the 2026-11-28"):
+        require_valid_phi_rescale(chain(phi_rescale_move=True), "buggy")
+    with pytest.raises(ValueError, match="before the 2026-11-28"):
+        require_valid_phi_rescale(chain(phi_rescale_move=True, phi_rescale_move_version=1), "v1")

@@ -35,6 +35,7 @@ from aggregate_coverage_ranks import (  # noqa: E402
     realized_spectrum,
 )
 from fig_convergence import bulk_ess  # noqa: E402
+from rescale_guard import require_valid_phi_rescale  # noqa: E402
 
 COLLAPSE_RATIO = 0.01
 BLOCKS = ("C_l^TT", "C_L^phiphi")
@@ -73,6 +74,7 @@ def strict_ranks(files, thin, burn_frac):
     for f in files:
         d = np.load(f)
         _check_strict(d, f)
+        require_valid_phi_rescale(d, f)  # pre-2026-11-28 rescale chains are invalid
         if lmax is None:
             lmax, n_samp = int(d["lmax"]), d["alm_samples"].shape[0]
             cols = columns(lmax)

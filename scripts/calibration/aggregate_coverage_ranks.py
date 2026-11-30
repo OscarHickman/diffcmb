@@ -42,6 +42,7 @@ import glob
 import os
 
 import numpy as np
+from rescale_guard import require_valid_phi_rescale  # same folder
 
 from diffcmb.alm_utils import packed_dof_per_multipole, packed_sizes
 from diffcmb.lensing import compute_sl_phi_np
@@ -200,6 +201,7 @@ def main():
 
     for f in files:
         d = np.load(f, allow_pickle=True)
+        require_valid_phi_rescale(d, f)  # pre-2026-11-28 rescale chains are invalid
         lmax = int(d["lmax"])
         n_lncl = lmax - 2
         n_real = lmax * (lmax + 1) // 2 - 3

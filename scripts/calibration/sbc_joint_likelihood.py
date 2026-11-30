@@ -45,6 +45,7 @@ import os
 import sys
 
 import numpy as np
+from rescale_guard import require_valid_phi_rescale  # same folder
 from scipy import stats
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # scripts/
@@ -198,6 +199,7 @@ def main():
     ranks, n_draws = [], []
     for f in files:
         d = np.load(f, allow_pickle=True)
+        require_valid_phi_rescale(d, f)  # pre-2026-11-28 rescale chains are invalid
         lmax, nside = int(d["lmax"]), int(d["nside"])
         op = chain_lensing_operator(d)
         noisesig = chain_noisesig(d, args.noisesig)
