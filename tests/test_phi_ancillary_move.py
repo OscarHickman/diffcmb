@@ -343,3 +343,142 @@ def test_rescale_move_actually_accepts_sometimes_on_a_realistic_target():
         f"only {n_accept}/300 rescaling moves accepted at proposal_scale=0.1 -- "
         "the move is effectively a no-op"
     )
+
+
+# ---------------------------------------------------------------------------
+# Proper conjugate prior on C_L^phiphi (cl_phiphi_prior_nu), 2026-11-28.
+#
+# Every production RESCALE=1 run (ROADMAP decision 1, jobs 12377522-29 and
+# 12377581-612) used Block 4's proper InvGamma(nu/2, nu C_fid/2) prior at
+# nu = 30, but the move's acceptance ratio was derived for the flat prior only.
+# Under C -> alpha^2 C the proper prior contributes
+#     -(nu + 2) ln alpha_L - (nu C_fid_L / (2 C_L)) (alpha_L^-2 - 1)
+# per multipole on top of the flat case's +2 ln alpha_L; without it the move targets the flat-prior posterior, whose
+# phi amplitude has no restoring force, and every one of the 21 finished
+# rescale skies sat high in C_L^phiphi [30,60) (logs/diagnose_phi_runaway_rescale21_20261128.log).
+# ---------------------------------------------------------------------------
+
+def _brute_force_log_target_proper(phi, cl_full, lmax, neg_log_lik_fn, nu, cl_fid):
+    """_brute_force_log_target plus log InvGamma(C_L; nu/2, nu C_fid/2) per L."""
+    total = _brute_force_log_target(phi, cl_full, lmax, neg_log_lik_fn)
+    for L in range(2, lmax):
+        C_L = float(cl_full[L])
+        total += -(0.5 * nu + 1.0) * np.log(C_L) - 0.5 * nu * float(cl_fid[L]) / C_L
+    return total
+
+
+@skip_no_deps
+def test_rescale_move_acceptance_ratio_matches_brute_force_target_with_proper_prior():
+    from diffcmb.lensing import sample_phi_amplitude_rescale
+
+    lmax = 6
+    n_real, n_imag = _packed_sizes(lmax)
+    rng = np.random.default_rng(22)
+    phi = rng.normal(0.0, 1e-3, size=n_real + n_imag)
+    cl_full = np.zeros(lmax)
+    cl_full[2:] = np.geomspace(1e-6, 1e-8, lmax - 2)
+    cl_fid = cl_full * np.linspace(0.5, 2.0, lmax)
+    data = rng.normal(0.0, 1e-3, size=n_real + n_imag)
+    nu = 30.0
+
+    def neg_log_lik_fn(p):
+        return 0.5 * float(np.sum((p - data) ** 2)) / (1e-3 ** 2)
+
+    res = sample_phi_amplitude_rescale(
+        phi, cl_full, lmax,
+        neg_log_lik_fn=neg_log_lik_fn,
+        rng=np.random.default_rng(23),
+        proposal_scale=0.3,
+        prior_nu=nu,
+        cl_phiphi_fid=cl_fid,
+    )
+    lp_old = _brute_force_log_target_proper(phi, cl_full, lmax, neg_log_lik_fn, nu, cl_fid)
+    lp_new = _brute_force_log_target_proper(
+        res.phi_proposed, res.cl_phiphi_proposed, lmax, neg_log_lik_fn, nu, cl_fid
+    )
+    log_jac = sum((2 * L + 3) * res.log_alpha[L - 2] for L in range(2, lmax))
+    np.testing.assert_allclose(res.log_accept_ratio, lp_new - lp_old + log_jac,
+                               rtol=1e-9, atol=1e-9)
+
+
+@skip_no_deps
+def test_rescale_move_requires_fiducial_with_proper_prior():
+    from diffcmb.lensing import sample_phi_amplitude_rescale
+
+    lmax = 5
+    n_real, n_imag = _packed_sizes(lmax)
+    cl_full = np.full(lmax, 1e-6)
+    with pytest.raises(ValueError, match="cl_phiphi_fid"):
+        sample_phi_amplitude_rescale(
+            np.full(n_real + n_imag, 1e-3), cl_full, lmax,
+            neg_log_lik_fn=lambda p: 0.0, rng=np.random.default_rng(0),
+            proposal_scale=0.1, prior_nu=30.0,
+        )
+
+
+@skip_no_deps
+def test_rescale_move_preserves_stationary_distribution_with_proper_prior():
+    """As the flat-prior invariance test, with Block 4 and the move both at the
+    nu = 30 conjugate prior of the production RESCALE=1 runs. The data are
+    weak (sigma 3x the prior sd) so the prior dominates C_L, as at A_phi = 1;
+    mutation check (2026-11-28): the move without the prior term (the code
+    before that date) widens the bin-mean ln C_L marginal 1.84x, shifts it
+    +0.09 and fails KS at p ~ 1e-13 here; the brute-force ratio test above
+    is the sharper check (it also caught a -nu vs -(nu+2) slip)."""
+    from scipy import stats
+
+    from diffcmb.lensing import (
+        sample_cl_phiphi_given_phi,
+        sample_phi_amplitude_rescale,
+    )
+
+    lmax = 5
+    n_real, n_imag = _packed_sizes(lmax)
+    n = n_real + n_imag
+    L_arr, w_arr = _coord_L_and_weight(lmax)
+    sigma = 3.0e-3
+    nu = 30.0
+    cl_fid = np.full(lmax, 1.0e-6)
+    data = np.random.default_rng(12).normal(0.0, 1.0e-3, size=n)
+
+    def neg_log_lik_fn(p):
+        return 0.5 * float(np.sum((p - data) ** 2)) / sigma ** 2
+
+    def draw_phi_given_cl(cl_full, rng):
+        prec = 1.0 / sigma ** 2 + w_arr / cl_full[L_arr]
+        mu = (data / sigma ** 2) / prec
+        return rng.normal(mu, 1.0 / np.sqrt(prec))
+
+    def run_chain(with_move, seed, n_iter=8000):
+        rng = np.random.default_rng(seed)
+        cl_full = cl_fid.copy()
+        phi = draw_phi_given_cl(cl_full, rng)
+        trace = []
+        for it in range(n_iter):
+            cl_full = cl_full.copy()
+            cl_full[2:lmax] = np.exp(sample_cl_phiphi_given_phi(
+                phi, lmax, rng, prior_nu=nu, cl_phiphi_fid=cl_fid))
+            phi = draw_phi_given_cl(cl_full, rng)
+            if with_move:
+                res = sample_phi_amplitude_rescale(
+                    phi, cl_full, lmax,
+                    neg_log_lik_fn=neg_log_lik_fn,
+                    rng=rng,
+                    proposal_scale=0.25,
+                    prior_nu=nu,
+                    cl_phiphi_fid=cl_fid,
+                )
+                phi, cl_full = res.phi, res.cl_phiphi
+            if it >= 1000:
+                trace.append(np.log(cl_full[2:lmax]).mean())
+        return np.array(trace)
+
+    ref = run_chain(with_move=False, seed=300)
+    tst = run_chain(with_move=True, seed=400)
+    p = float(stats.ks_2samp(ref[::10], tst[::10]).pvalue)
+    assert p > 0.01, (
+        f"proper-prior stationary distribution shifted by the move (KS p={p:.4g}); "
+        f"ref mean={ref.mean():.4f}, test mean={tst.mean():.4f}"
+    )
+    np.testing.assert_allclose(tst.mean(), ref.mean(), atol=0.05)
+    np.testing.assert_allclose(tst.std(), ref.std(), rtol=0.20)

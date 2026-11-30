@@ -648,6 +648,9 @@ def main():
         "phi_start_scale": float(args.phi_start_scale),
         "phi_rescale_move": bool(args.phi_rescale_move),
         "phi_rescale_proposal_scale": float(args.phi_rescale_proposal_scale),
+        # 2 = the move's ratio carries Block 4's proper C_L^phiphi prior (fixed
+        # 2026-11-28); chains without this key that used the move are invalid.
+        "phi_rescale_move_version": 2,
         "x0_start": x0, "phi_initial": phi_initial,
     }
     # Omit the key entirely (rather than storing None) when Block 4 is off, so

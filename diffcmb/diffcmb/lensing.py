@@ -333,6 +333,8 @@ def sample_phi_amplitude_rescale(
     neg_log_lik_fn,
     rng=None,
     proposal_scale: float = 0.1,
+    prior_nu=None,
+    cl_phiphi_fid=None,
 ) -> PhiRescaleMove:
     """One Metropolis-Hastings ancillary rescaling move on (phi, C_L^phiphi).
 
@@ -362,6 +364,18 @@ def sample_phi_amplitude_rescale(
     (verified against a brute-force target evaluation in
     tests/test_phi_ancillary_move.py rather than trusted from the derivation).
 
+    With Block 4's proper conjugate prior (`prior_nu` = nu, `cl_phiphi_fid`),
+    the target gains log InvGamma(C_L; nu/2, nu C_fid_L/2) per multipole,
+    -(nu/2 + 1) ln C_L - nu C_fid_L / (2 C_L), and the ratio gains
+
+        sum_L [ -(nu + 2) ln alpha_L - (nu C_fid_L / (2 C_L)) (alpha_L^-2 - 1) ],
+
+    so the net ln alpha_L coefficient is -nu (the flat case's +2 included).
+
+    The caller MUST pass the same prior Block 4 uses. Before 2026-11-28 this
+    term did not exist: every RESCALE=1 run (nu = 30) targeted the flat-prior
+    posterior and drifted high in C_L^phiphi (ROADMAP decision 1).
+
     Note the (2L+1) normalisation now agrees with BOTH Block 4's alpha =
     k_L/2 - 1 = L - 0.5 and the packed vector's own 2L+1 coordinates; before
     Im(a_{L,1}) was restored the two disagreed and the coefficient was 1, not 2.
@@ -378,6 +392,9 @@ def sample_phi_amplitude_rescale(
                       and double-counting it would bias the move.
     rng             : numpy Generator (default: fresh default_rng()).
     proposal_scale  : sd of ln alpha_L. 0.0 makes the move an accepted no-op.
+    prior_nu        : None (flat prior on C_L) or nu > 0, Block 4's proper
+                      InvGamma(nu/2, nu C_fid/2) prior; must match Block 4.
+    cl_phiphi_fid   : (>= lmax,) prior centre, required when prior_nu is set.
 
     Returns
     -------
@@ -394,6 +411,18 @@ def sample_phi_amplitude_rescale(
         )
     if proposal_scale < 0.0:
         raise ValueError(f"proposal_scale must be >= 0, got {proposal_scale}")
+    if prior_nu is not None:
+        prior_nu = float(prior_nu)
+        if not np.isfinite(prior_nu) or prior_nu <= 0.0:
+            raise ValueError(f"prior_nu must be > 0, got {prior_nu}")
+        if cl_phiphi_fid is None:
+            raise ValueError("cl_phiphi_fid is required when prior_nu is set")
+        cl_phiphi_fid = np.asarray(cl_phiphi_fid, dtype=np.float64)
+        if cl_phiphi_fid.shape[0] < lmax:
+            raise ValueError(
+                f"cl_phiphi_fid must have length >= lmax ({lmax}), got "
+                f"{cl_phiphi_fid.shape[0]}"
+            )
 
     n_L = lmax - 2
 
@@ -426,6 +455,12 @@ def sample_phi_amplitude_rescale(
 
     delta_psi = float(neg_log_lik_fn(phi_new)) - float(neg_log_lik_fn(phi_packed))
     log_accept_ratio = -delta_psi + 2.0 * float(np.sum(log_alpha))
+    if prior_nu is not None:
+        # log InvGamma(alpha^2 C; nu/2, nu C_fid/2) - log InvGamma(C; ...)
+        b0_over_c = 0.5 * prior_nu * cl_phiphi_fid[2:lmax] / cl_phiphi_full[2:lmax]
+        log_accept_ratio += float(np.sum(
+            -(prior_nu + 2.0) * log_alpha - b0_over_c * np.expm1(-2.0 * log_alpha)
+        ))
 
     # A non-finite ratio (an overflowing or NaN likelihood at the proposal)
     # rejects rather than propagating garbage into the chain.

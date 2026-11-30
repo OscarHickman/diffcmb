@@ -667,6 +667,7 @@ def test_phi_rescale_move_is_opt_in_recorded_and_reported(tmp_path, smoke_ensemb
     d = np.load(tmp_path / "chain_r001.npz")
     base = np.load(smoke_ensemble / "chain_r001.npz")
     assert bool(d["phi_rescale_move"]) and float(d["phi_rescale_proposal_scale"]) == 0.2
+    assert int(d["phi_rescale_move_version"]) == 2  # carries the C_L^phiphi prior term
     assert not bool(base["phi_rescale_move"])
 
 

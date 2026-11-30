@@ -1704,6 +1704,10 @@ def run_gibbs_chain(
                     neg_log_lik_fn=_phi_neg_log_lik_np,
                     rng=rng,
                     proposal_scale=phi_rescale_proposal_scale,
+                    # Same prior as Block 4 (Step 3a above): without it the move
+                    # targets the flat-prior posterior (fixed 2026-11-28).
+                    prior_nu=cl_phiphi_prior_nu,
+                    cl_phiphi_fid=cl_phiphi_prior_fid,
                 )
                 phi_rescale_accepts.append(move.accepted)
                 if move.accepted:
