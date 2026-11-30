@@ -59,19 +59,23 @@ BINS = [(2, 10), (10, 30), (30, 60), (60, 64)]
 def prior_of(d, tag):
     """(a0, b0_vec) of the InvGamma prior the run actually used, from the chain.
 
-    Block 1 (C_l^TT) is always the flat improper default, a0 = -1, b0 = 0.
-    Block 4 (C_L^phiphi) is flat too unless the run set --cl_phiphi_prior_nu,
-    in which case the proper conjugate prior is InvGamma(nu/2, nu*C_L^fid/2)
-    and BOTH the shape and the rate pick up a prior term. Read from the saved
+    Each block is the flat improper default (a0 = -1, b0 = 0) unless the run
+    set its prior: --cl_prior_nu for Block 1 (C_l^TT, strict SBC mode; saved as
+    `cl_prior_nu` / `cl_tt_fid`), --cl_phiphi_prior_nu for Block 4 (saved as
+    `cl_phiphi_prior_nu` / `cl_phiphi_fid`). The proper conjugate prior is
+    InvGamma(nu/2, nu*C^fid/2), so BOTH the shape and the rate pick up a prior
+    term. (Block 1 was assumed flat until 2026-11-28; every ensemble this ran on
+    before then had a flat C_l^TT prior, so no recorded null was affected.) Read from the saved
     chain rather than assumed, so this script cannot silently drift from the
     configuration it is validating (as it did before 2026-08-31, when it
     hardcoded alpha = L - 0.5 for every run).
     """
     lmax = int(d["lmax"])
-    if tag == "cl_phiphi":
-        nu = float(d["cl_phiphi_prior_nu"]) if "cl_phiphi_prior_nu" in d.files else 0.0
-        if np.isfinite(nu) and nu > 0.0:
-            return 0.5 * nu, nu * np.asarray(d["cl_phiphi_fid"], dtype=np.float64)[:lmax]
+    nu_key, fid_key = (("cl_phiphi_prior_nu", "cl_phiphi_fid") if tag == "cl_phiphi"
+                       else ("cl_prior_nu", "cl_tt_fid"))
+    nu = float(d[nu_key]) if nu_key in d.files else 0.0
+    if np.isfinite(nu) and nu > 0.0:
+        return 0.5 * nu, nu * np.asarray(d[fid_key], dtype=np.float64)[:lmax]
     return -1.0, np.zeros(lmax, dtype=np.float64)
 
 

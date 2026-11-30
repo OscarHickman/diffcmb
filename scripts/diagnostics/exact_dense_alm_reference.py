@@ -94,6 +94,15 @@ def exact_gibbs(AtA, Atd, sigma2, lmax, n_sweeps, burn, thin, rng, cl_start):
     return np.asarray(keep_a), np.asarray(keep_c)
 
 
+def require_flat_cl_prior(d):
+    """This reference samples Block 1 under the FLAT C_l prior only; a strict
+    chain (--cl_prior_nu) has a different posterior, so refuse it."""
+    nu = float(d["cl_prior_nu"]) if "cl_prior_nu" in d.files else np.nan
+    if np.isfinite(nu) and nu > 0.0:
+        raise SystemExit(f"chain has a proper C_l^TT prior (nu = {nu:g}); this reference "
+                         "is for the flat C_l prior only")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--chain", required=True, help="production chain whose sky to rebuild")
@@ -116,6 +125,7 @@ def main():
     sigma = float(d0["noisesig"])
     if str(d0["lensing_operator"]) != "exact":
         raise SystemExit("reference is built for the exact operator only")
+    require_flat_cl_prior(d0)
     alm_true = np.asarray(d0["alm_true_packed"], dtype=np.float64)
     phi_hp = _alm_packed_to_hp(np.asarray(d0["phi_true_packed"], dtype=np.float64), lmax)
     cl_true = np.asarray(d0["cl_true"], dtype=np.float64)[:lmax]

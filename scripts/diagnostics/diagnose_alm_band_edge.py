@@ -127,6 +127,10 @@ def cl_ratio_per_chain(f, lmax, n_seg=N_QUARTERS):
     v = np.where(m_arr == 0, 1.0, 0.5)
     k = packed_dof_per_multipole(lmax)
     d = np.load(f, allow_pickle=True)
+    _nu = float(d["cl_prior_nu"]) if "cl_prior_nu" in d.files else np.nan
+    if np.isfinite(_nu) and _nu > 0.0:  # S/(k-4) is the FLAT-prior posterior mean
+        raise SystemExit(f"{f}: proper C_l^TT prior (nu = {_nu:g}); the S/(k-4) "
+                         "reference holds for the flat C_l prior only")
     C = np.exp(np.asarray(d["alm_samples"][:, :lmax - 2], dtype=np.float64))
     t = np.asarray(d["alm_true_packed"], dtype=np.float64)
     ref = np.bincount(L_arr, weights=t ** 2 / v, minlength=lmax)[2:] / (k[2:] - 4)

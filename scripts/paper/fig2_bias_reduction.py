@@ -128,6 +128,10 @@ def _check_pair(a, b, fa):
 def sky_biases(fa, fb):
     """Per-bin fractional bias (aware, blind) and the sky's lensing effect."""
     a, b = np.load(fa), np.load(fb)
+    _nu = float(a["cl_prior_nu"]) if "cl_prior_nu" in a.files else np.nan
+    if np.isfinite(_nu) and _nu > 0.0:  # S/(k-4) is the FLAT-prior posterior mean
+        raise SystemExit(f"{fa}: proper C_l^TT prior (nu = {_nu:g}); the S/(k-4) "
+                         "reference holds for the flat C_l prior only")
     lmax = _check_pair(a, b, fa)
     nside = int(a["nside"])
     n_cl = lmax - 2
