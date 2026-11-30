@@ -349,8 +349,9 @@ def main():
 
     l_eq, _ells, med_ess = phi_equilibrated_from(files, args.min_ess)
     print(f"  phi equilibrated from L = {l_eq} (median phi_LM bulk ESS >= {args.min_ess:g} "
-          f"above it; ESS at L = 2 / 10 / {l_eq}: {med_ess[0]:.0f} / {med_ess[8]:.0f} / "
-          f"{med_ess[l_eq - 2]:.0f}); widths below are lower bounds")
+          f"above it; ESS at L = 2 / 10 / {l_eq}: {med_ess[0]:.0f} / "
+          f"{med_ess[8] if len(med_ess) > 8 else float('nan'):.0f} / "
+          f"{med_ess[min(l_eq - 2, len(med_ess) - 1)]:.0f}); widths below are lower bounds")
     plot_curves(L, sigma_post, nl_qe, cl_pp,
                 os.path.join(args.outdir, "phi_uncertainty_vs_L.pdf"), l_eq=l_eq)
     plot_ratio(L, sigma_post, nl_qe, cl_pp, per_chain_var,
