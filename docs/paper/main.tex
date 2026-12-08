@@ -104,7 +104,7 @@ simulation-based calibration.
 Its primary output is the joint $(\cl^{TT}, \clpp)$ posterior and its
 correlations — an object no existing method produces — which functions as a
 \textit{reference standard}: the exact posterior that fast, marginal, or learned
-methods \citep{Doeser:2024} get validated against.
+methods \citep{Doeser:2026} get validated against.
 
 % --- What we offer vs each competing paradigm ---
 \subsection*{Position vs existing methods}
@@ -119,12 +119,12 @@ our sampler provides a joint posterior rather than a point estimate or a
 marginalised constraint; it is not competitive in speed but provides
 the calibration target these methods lack.
 
-\textbf{vs diffusion / score-based generative methods} \citep{Drouin:2023}:
+\textbf{vs diffusion / score-based generative methods} \citep{Sotoudeh:2026}:
 diffusion samplers produce approximate uncorrelated samples quickly but discard
 the two distinguishing properties we build: a differentiable forward model and
 a statistically exact sampler.
 An exact sampler is what learned posteriors get validated against
-\citep{Doeser:2024}.
+\citep{Doeser:2026}.
 The comparison is not speed but correctness.
 
 \textbf{Honest scope statement.}
@@ -343,7 +343,8 @@ truth in every chain.
 We run 12 independent chains at $\lmax = \placeholder{64}$, each with its own
 $(\alm^{\rm true}, \phi^{\rm true}, \mathrm{noise})$ triple drawn from the
 fiducial spectra and warm-started away from the truth, and rank the truth's
-binned power within each posterior.
+binned power within each posterior (the choice of test quantity sets the
+test's sensitivity; \citealt{Modrak:2023}).
 
 \subsubsection*{The rank statistic requires its own null}
 
@@ -499,7 +500,7 @@ Quantifies what joint sampling buys over a marginalised method.
 \subsection{Comparison with the flat-sky joint sampler CMBLensing.jl}
 \label{sec:cmblensing}
 
-CMBLensing.jl \citep{CMBLensing,Millea:2020} is the closest existing method:
+CMBLensing.jl \citep{CMBLensing,Millea:2019,Millea:2020} is the closest existing method:
 the only other code that samples a joint $(\text{field}, \phi)$ posterior rather
 than marginalising or point-estimating. It is flat-sky, which is the gap this
 work closes, so the comparison is a positioning statement rather than a
@@ -575,7 +576,7 @@ principal avenue for follow-up work and is not addressed here.
 
 \textbf{As a reference standard.}
 A sample-exact posterior is the object that amortised or learned CMB lensing
-posteriors \citep{Doeser:2024} ultimately get validated against.
+posteriors \citep{Doeser:2026} ultimately get validated against.
 We offer the joint $(\cl^{TT}, \clpp)$ posterior at demonstration scale as
 that reference.
 
@@ -602,13 +603,14 @@ arXiv:2510.26691
 
 \bibitem{Almanac}
 Sellentin, E., Loureiro, A., Whiteway, L., et al.\ 2023,
-\textit{Almanac: Scalable all-sky HMC CMB analysis},
+\textit{Almanac: MCMC-based signal extraction of power spectra and maps on the sphere},
 arXiv:2305.16134
 
 \bibitem{Commander}
 Eriksen, H.\ K., et al.\ 2004,
-\textit{Power Spectrum Estimation from the WMAP Data Using the Master HEALPix Estimator},
-ApJS, 155, 227
+\textit{Power spectrum estimation from high-resolution maps by Gibbs sampling},
+ApJS, 155, 227,
+arXiv:astro-ph/0407028
 
 \bibitem{Carron:2017}
 Carron, J.\ \& Lewis, A.\ 2017,
@@ -618,7 +620,7 @@ arXiv:1704.08230
 
 \bibitem{MUSE}
 Millea, M.\ \& Seljak, U.\ 2022,
-\textit{Marginal Unbiased Score Expansion and application to CMB lensing},
+\textit{MUSE: Marginal Unbiased Score Expansion and Application to CMB Lensing},
 PRD, 105, 103531,
 arXiv:2112.09354
 
@@ -641,27 +643,42 @@ arXiv:2503.01707
 
 \bibitem{Bayer:2023}
 Bayer, A.\ E., Seljak, U.\ \& Modi, C.\ 2023,
-\textit{Microcanonical Langevin Monte Carlo for field-level inference of CMB},
+\textit{Field-Level Inference with Microcanonical Langevin Monte Carlo},
 arXiv:2307.09504
 
 \bibitem{Reinecke:2023}
 Reinecke, M., Belkner, S.\ \& Carron, J.\ 2023,
-\textit{Faster CMB lensing with ducc0},
+\textit{Improved cosmic microwave background (de-)lensing using general spherical harmonic transforms},
+A\&A, 678, A165,
 arXiv:2304.10431
 
 \bibitem{Millea:2020}
 Millea, M., Anderes, E.\ \& Wandelt, B.\ D.\ 2020,
-\textit{Bayesian delensing of the CMB},
+\textit{Bayesian delensing delight: sampling-based inference of the primordial CMB and gravitational lensing},
 PRD, 102, 123542,
 arXiv:2002.00965
 
-\bibitem{Doeser:2024}
-Doeser, L.\ \& Jasche, J.\ 2024,
+\bibitem{Doeser:2026}
+Doeser, L.\ \& Jasche, J.\ 2026,
+\textit{Learning the Universe: Posterior Reliability of Neural Generative Models in High-Dimensional Field-Level Inference of Cosmic Initial Conditions},
 arXiv:2606.10023
 
-\bibitem{Drouin:2023}
-% Score-based / diffusion generative lensing — representative reference
-\todo{Fill in the correct diffusion-lensing citation from literature.md}
+\bibitem{Sotoudeh:2026}
+Sotoudeh, M., Lemos, P.\ \& Perreault-Levasseur, L.\ 2026,
+\textit{A Fast Generative Framework for High-dimensional Posterior Sampling: Application to CMB Delensing},
+arXiv:2603.04535
+
+\bibitem{Millea:2019}
+Millea, M., Anderes, E.\ \& Wandelt, B.\ D.\ 2019,
+\textit{Bayesian delensing of CMB temperature and polarization},
+PRD, 100, 023509,
+arXiv:1708.06753
+
+\bibitem{Modrak:2023}
+Modr\'ak, M., Moon, A.\ H., Kim, S., et al.\ 2025,
+\textit{Simulation-based calibration checking for Bayesian computation: the choice of test quantities shapes sensitivity},
+Bayesian Analysis, 20, 2,
+arXiv:2211.02383
 
 \end{thebibliography}
 
