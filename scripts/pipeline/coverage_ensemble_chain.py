@@ -266,6 +266,14 @@ def main():
                         "production needs sign-off and a new SBC certification.")
     p.add_argument("--phi_rescale_proposal_scale", type=float, default=0.1,
                    help="log-normal proposal width of --phi_rescale_move's s (default 0.1)")
+    p.add_argument("--phi_rescale_mode", choices=("multipole", "band"),
+                   default="multipole",
+                   help="Rescaling geometry when --phi_rescale_move is active: "
+                        "'multipole' (default) proposes independent ln alpha_L "
+                        "for all L in one joint MH step; 'band' sweeps one "
+                        "shared scalar eta_b per multipole band ([2,10), [10,30), "
+                        "[30,60), [60,lmax)) so elevated bands can step down "
+                        "coherently (ROADMAP decision 1).")
     p.add_argument("--no_sample_cl_phiphi", action="store_true",
                    help="Disable Block 4 (C_L^phiphi|phi). Required for the "
                         "lmax=64 GO configuration: Block 4 ON degrades phi "
@@ -537,7 +545,8 @@ def main():
     phi_initial = (phi_true_packed if (args.phi_fixed_truth or args.start_truth)
                    else args.phi_start_scale * phi_start_packed)
     if args.phi_rescale_move:
-        print(f"  ! PHI RESCALE MOVE ON (proposal scale {args.phi_rescale_proposal_scale:g}): "
+        print(f"  ! PHI RESCALE MOVE ON (mode={args.phi_rescale_mode}, "
+              f"proposal scale {args.phi_rescale_proposal_scale:g}): "
               "not the certified sampler; never mix with certified ensembles.")
     if args.phi_start_scale != 1.0:
         print(f"  ! HOT PHI START: phi start x {args.phi_start_scale:g} (power x "
@@ -572,6 +581,7 @@ def main():
         phi_fixed=args.phi_fixed_truth,
         phi_rescale_move=args.phi_rescale_move,
         phi_rescale_proposal_scale=args.phi_rescale_proposal_scale,
+        phi_rescale_mode=args.phi_rescale_mode,
     )
     expected_arity = 6 if sample_cl_phiphi else 5
     if len(result) != expected_arity:
@@ -648,6 +658,7 @@ def main():
         "phi_start_scale": float(args.phi_start_scale),
         "phi_rescale_move": bool(args.phi_rescale_move),
         "phi_rescale_proposal_scale": float(args.phi_rescale_proposal_scale),
+        "phi_rescale_mode": args.phi_rescale_mode,
         # 2 = the move's ratio carries Block 4's proper C_L^phiphi prior (fixed
         # 2026-11-28); chains without this key that used the move are invalid.
         "phi_rescale_move_version": 2,

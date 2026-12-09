@@ -939,6 +939,8 @@ def run_gibbs_chain(
     cl_phiphi_prior_nu=None,
     phi_rescale_move=False,
     phi_rescale_proposal_scale=0.1,
+    phi_rescale_mode='multipole',
+    phi_rescale_bands=None,
     phi_sampler='hmc',
     phi_mclmc_L=1.0,
     phi_nuts_max_tree_depth=10,
@@ -1147,6 +1149,11 @@ def run_gibbs_chain(
         raise ValueError(
             f"phi_rescale_proposal_scale must be >= 0, got "
             f"{phi_rescale_proposal_scale}"
+        )
+    if phi_rescale_mode not in ('multipole', 'band'):
+        raise ValueError(
+            f"phi_rescale_mode must be 'multipole' or 'band', got "
+            f"{phi_rescale_mode!r}"
         )
     if sample_cl_phiphi and phi_mass_matrix == 'fisher':
         raise ValueError(
@@ -1535,7 +1542,13 @@ def run_gibbs_chain(
             )
 
     if phi_rescale_move:
-        from .lensing import sample_phi_amplitude_rescale
+        from .lensing import (
+            resolve_phi_rescale_bands,
+            sample_phi_amplitude_rescale,
+            sample_phi_band_rescale,
+        )
+        if phi_rescale_mode == 'band':
+            resolve_phi_rescale_bands(lmax, bands=phi_rescale_bands)
 
         def _phi_neg_log_lik_np(phi_np):
             """psi_lensed at the CURRENT (alm, C_l) state, as a plain float.
@@ -1545,9 +1558,12 @@ def run_gibbs_chain(
             piece the move leaves invariant), so including it here would
             double-count and bias the move.
             """
-            full_params = tf.concat(
-                [lncl_var[2:], state_var / mass_sqrt_var], axis=0
-            )
+            if alm_sampler == 'hmc':
+                full_params = tf.concat(
+                    [lncl_var[2:], state_var / mass_sqrt_var], axis=0
+                )
+            else:
+                full_params = tf.concat([cg_lncl_var[2:], cg_alm_var], axis=0)
             return float(psi_lensed(
                 model, full_params, tf.constant(phi_np, dtype=tf.float64)
             ).numpy())
@@ -1697,19 +1713,33 @@ def run_gibbs_chain(
             # sufficient-update -> ancillary-update, the standard interweaving
             # order (see lensing.py::sample_phi_amplitude_rescale).
             if phi_rescale_move:
-                move = sample_phi_amplitude_rescale(
-                    phi_now_np,
-                    cl_phiphi_full,
-                    lmax,
-                    neg_log_lik_fn=_phi_neg_log_lik_np,
-                    rng=rng,
-                    proposal_scale=phi_rescale_proposal_scale,
-                    # Same prior as Block 4 (Step 3a above): without it the move
-                    # targets the flat-prior posterior (fixed 2026-11-28).
-                    prior_nu=cl_phiphi_prior_nu,
-                    cl_phiphi_fid=cl_phiphi_prior_fid,
-                )
-                phi_rescale_accepts.append(move.accepted)
+                if phi_rescale_mode == 'band':
+                    move = sample_phi_band_rescale(
+                        phi_now_np,
+                        cl_phiphi_full,
+                        lmax,
+                        neg_log_lik_fn=_phi_neg_log_lik_np,
+                        rng=rng,
+                        proposal_scale=phi_rescale_proposal_scale,
+                        prior_nu=cl_phiphi_prior_nu,
+                        cl_phiphi_fid=cl_phiphi_prior_fid,
+                        bands=phi_rescale_bands,
+                    )
+                    phi_rescale_accepts.append(move.n_accepted / float(move.n_bands))
+                else:
+                    move = sample_phi_amplitude_rescale(
+                        phi_now_np,
+                        cl_phiphi_full,
+                        lmax,
+                        neg_log_lik_fn=_phi_neg_log_lik_np,
+                        rng=rng,
+                        proposal_scale=phi_rescale_proposal_scale,
+                        # Same prior as Block 4 (Step 3a above): without it the move
+                        # targets the flat-prior posterior (fixed 2026-11-28).
+                        prior_nu=cl_phiphi_prior_nu,
+                        cl_phiphi_fid=cl_phiphi_prior_fid,
+                    )
+                    phi_rescale_accepts.append(float(move.accepted))
                 if move.accepted:
                     cl_phiphi_full = move.cl_phiphi
                     # Recorded spectrum must be the POST-move one; leaving the

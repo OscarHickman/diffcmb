@@ -480,6 +480,226 @@ def sample_phi_amplitude_rescale(
     )
 
 
+DEFAULT_PHI_RESCALE_BAND_EDGES = (2, 10, 30, 60)
+
+
+class PhiBandRescaleMove(NamedTuple):
+    """Outcome of one sequential band-shared ancillary rescaling sweep.
+
+    `phi` and `cl_phiphi` are the post-sweep state to carry forward.
+    `log_alpha` is the APPLIED per-multipole log rescaling (shape `(lmax-2,)`,
+    zero on bands that rejected), so `cl_phiphi[2:lmax]` equals
+    `cl_phiphi_initial[2:lmax] * exp(2 * log_alpha)` identically whether zero,
+    some, or all bands accepted. `band_moves` holds each band's individual
+    `PhiRescaleMove` (including its raw proposal and `log_accept_ratio`).
+    """
+
+    phi: np.ndarray
+    cl_phiphi: np.ndarray
+    accepted: bool
+    n_accepted: int
+    n_bands: int
+    log_alpha: np.ndarray
+    band_moves: tuple
+
+
+def resolve_phi_rescale_bands(lmax: int, bands=None) -> tuple:
+    """Return validated, non-overlapping `(lo, hi)` multipole bands in `[2, lmax)`.
+
+    When `bands is None`, partitions `[2, lmax)` at
+    `DEFAULT_PHI_RESCALE_BAND_EDGES` (`[2, 10), [10, 30), [30, 60), [60, lmax)`
+    for `lmax > 60`, clipping cleanly for smaller `lmax >= 3`).
+    """
+    if lmax < 3:
+        raise ValueError(f"lmax must be >= 3, got {lmax}")
+    if bands is None:
+        edges = [e for e in DEFAULT_PHI_RESCALE_BAND_EDGES if e < lmax]
+        edges.append(lmax)
+        return tuple((edges[i], edges[i + 1]) for i in range(len(edges) - 1))
+
+    resolved = []
+    for item in bands:
+        if len(item) != 2:
+            raise ValueError(f"each band must be a (lo, hi) pair, got {item!r}")
+        lo, hi = int(item[0]), int(item[1])
+        if lo < 2 or hi <= lo or hi > lmax:
+            raise ValueError(
+                f"band ({lo}, {hi}) must satisfy 2 <= lo < hi <= lmax ({lmax})"
+            )
+        resolved.append((lo, hi))
+    if not resolved:
+        raise ValueError("bands must contain at least one (lo, hi) interval")
+    resolved_sorted = sorted(resolved)
+    for idx in range(len(resolved_sorted) - 1):
+        if resolved_sorted[idx][1] > resolved_sorted[idx + 1][0]:
+            raise ValueError(
+                f"overlapping phi rescale bands: {resolved_sorted[idx]} and "
+                f"{resolved_sorted[idx + 1]}"
+            )
+    return tuple(resolved)
+
+
+def sample_phi_band_rescale(
+    phi_packed: np.ndarray,
+    cl_phiphi_full: np.ndarray,
+    lmax: int,
+    neg_log_lik_fn,
+    rng=None,
+    proposal_scale: float = 0.1,
+    prior_nu=None,
+    cl_phiphi_fid=None,
+    bands=None,
+    scale_by_sqrt_band: bool = True,
+) -> PhiBandRescaleMove:
+    """Sequential band-shared Metropolis-Hastings ancillary rescaling sweep.
+
+    Why band-shared rather than per-multipole (`sample_phi_amplitude_rescale`):
+    at `lmax = 64` with `nu = 30`, drawing 62 independent `ln alpha_L` signs in
+    one joint MH proposal cannot coherently step an elevated band (`[30, 60)` at
+    `A_phi = 1`, job 12521601) down to the prior, because half the multipoles in
+    the band step *up* into the `nu = 30` tail while out-of-band multipoles can
+    veto the joint accept. Sweeping one scalar `eta_b` per band `(lo, hi)`
+    moves `(phi_B, C_B) -> (e^{eta_b} phi_B, e^{2 eta_b} C_B)` coherently along
+    the band's unit funnel vector `u_B = |B|^{-1/2} 1_B` with its own MH
+    accept/reject decision.
+
+    Target invariance. At fixed `eta_b`, the group action on `(phi, C)` is a
+    diagonal linear diffeomorphism with `2L + 1` phi coordinates (scaled by
+    `e^{eta_b}`) and one `C_L` coordinate (scaled by `e^{2 eta_b}`) at each
+    `L in [lo, hi)`, and identity outside `[lo, hi)`. Because `eta_b ~ N(0, s_b^2)`
+    is symmetric (`g(-eta_b) = g(eta_b)`) and `T_{-eta_b} = T_{eta_b}^{-1}`,
+    reversible-jump / group-action detailed balance gives the exact same
+    per-multipole log-acceptance contribution as `sample_phi_amplitude_rescale`
+    evaluated at the band-piecewise `log_alpha_b`:
+
+        log A_b = -[psi(phi') - psi(phi)] + 2 * |B| * eta_b
+                  + sum_{L in B} [ -(nu + 2) eta_b
+                                   - (nu C_fid_L / (2 C_L)) (e^{-2 eta_b} - 1) ]
+
+    (the last sum present iff `prior_nu is not None`). When
+    `scale_by_sqrt_band=True` (default), `s_b = proposal_scale / sqrt(|B|)` so
+    the `L_2` step norm `||log_alpha_b||_2 = |eta_b| sqrt(|B|) ~ proposal_scale`
+    and the equilibrium prior curvature `0.5 * (2 nu |B|) s_b^2 = nu * proposal_scale^2`
+    are invariant to band width `|B|`.
+    """
+    if rng is None:
+        rng = np.random.default_rng()
+    phi_packed = np.asarray(phi_packed, dtype=np.float64)
+    cl_phiphi_full = np.asarray(cl_phiphi_full, dtype=np.float64)
+    if np.any(~np.isfinite(phi_packed)):
+        raise ValueError(
+            "Non-finite values (NaNs/Infs) detected in phi_packed during "
+            "sample_phi_band_rescale!"
+        )
+    if proposal_scale < 0.0:
+        raise ValueError(f"proposal_scale must be >= 0, got {proposal_scale}")
+    if prior_nu is not None:
+        prior_nu = float(prior_nu)
+        if not np.isfinite(prior_nu) or prior_nu <= 0.0:
+            raise ValueError(f"prior_nu must be > 0, got {prior_nu}")
+        if cl_phiphi_fid is None:
+            raise ValueError("cl_phiphi_fid is required when prior_nu is set")
+        cl_phiphi_fid = np.asarray(cl_phiphi_fid, dtype=np.float64)
+        if cl_phiphi_fid.shape[0] < lmax:
+            raise ValueError(
+                f"cl_phiphi_fid must have length >= lmax ({lmax}), got "
+                f"{cl_phiphi_fid.shape[0]}"
+            )
+
+    resolved_bands = resolve_phi_rescale_bands(lmax, bands=bands)
+    n_L = lmax - 2
+
+    if proposal_scale == 0.0:
+        zeros = np.zeros(n_L, dtype=np.float64)
+        noop = PhiRescaleMove(
+            phi=phi_packed,
+            cl_phiphi=cl_phiphi_full,
+            accepted=True,
+            log_accept_ratio=0.0,
+            log_alpha=zeros,
+            phi_proposed=phi_packed,
+            cl_phiphi_proposed=cl_phiphi_full,
+        )
+        return PhiBandRescaleMove(
+            phi=phi_packed,
+            cl_phiphi=cl_phiphi_full,
+            accepted=True,
+            n_accepted=len(resolved_bands),
+            n_bands=len(resolved_bands),
+            log_alpha=zeros,
+            band_moves=tuple(noop for _ in resolved_bands),
+        )
+
+    L_arr = _packed_coord_multipole(lmax)
+    phi_cur = phi_packed
+    cl_cur = cl_phiphi_full
+    cur_nll = float(neg_log_lik_fn(phi_cur))
+    applied_log_alpha = np.zeros(n_L, dtype=np.float64)
+    band_moves = []
+    n_accepted = 0
+
+    for lo, hi in resolved_bands:
+        band_width = hi - lo
+        sd = (
+            proposal_scale / np.sqrt(float(band_width))
+            if scale_by_sqrt_band
+            else proposal_scale
+        )
+        eta = float(rng.normal(0.0, sd))
+        log_alpha_b = np.zeros(n_L, dtype=np.float64)
+        log_alpha_b[lo - 2:hi - 2] = eta
+        scale_phi = float(np.exp(eta))
+        scale_cl = float(np.exp(2.0 * eta))
+
+        in_band = (L_arr >= lo) & (L_arr < hi)
+        phi_cand = phi_cur.copy()
+        phi_cand[in_band] *= scale_phi
+        cl_cand = cl_cur.copy()
+        cl_cand[lo:hi] = cl_cur[lo:hi] * scale_cl
+
+        cand_nll = float(neg_log_lik_fn(phi_cand))
+        delta_psi = cand_nll - cur_nll
+        log_accept_ratio = -delta_psi + 2.0 * band_width * eta
+        if prior_nu is not None:
+            b0_over_c = 0.5 * prior_nu * cl_phiphi_fid[lo:hi] / cl_cur[lo:hi]
+            log_accept_ratio += float(np.sum(
+                -(prior_nu + 2.0) * eta - b0_over_c * np.expm1(-2.0 * eta)
+            ))
+
+        accepted = bool(
+            np.isfinite(log_accept_ratio)
+            and np.log(rng.uniform()) < log_accept_ratio
+        )
+        if accepted:
+            phi_cur = phi_cand
+            cl_cur = cl_cand
+            cur_nll = cand_nll
+            applied_log_alpha[lo - 2:hi - 2] += eta
+            n_accepted += 1
+
+        band_moves.append(
+            PhiRescaleMove(
+                phi=phi_cur,
+                cl_phiphi=cl_cur,
+                accepted=accepted,
+                log_accept_ratio=log_accept_ratio,
+                log_alpha=log_alpha_b,
+                phi_proposed=phi_cand,
+                cl_phiphi_proposed=cl_cand,
+            )
+        )
+
+    return PhiBandRescaleMove(
+        phi=phi_cur,
+        cl_phiphi=cl_cur,
+        accepted=(n_accepted > 0),
+        n_accepted=n_accepted,
+        n_bands=len(resolved_bands),
+        log_alpha=applied_log_alpha,
+        band_moves=tuple(band_moves),
+    )
+
+
 # ---------------------------------------------------------------------------
 # Step 1 — phi_alm → deflection field
 # ---------------------------------------------------------------------------
