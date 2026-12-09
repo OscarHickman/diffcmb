@@ -22,6 +22,16 @@ def test_labels_follow_the_documented_rules():
     assert label([0.0, 0.0, 0.0, 0.0, 0.0, 0.0], -1.0) == "clean"
 
 
+def test_an_early_jump_to_a_high_plateau_is_a_runaway():
+    """No-mask r031 of the scale-0.03 rescale run jumped within the first sixth, so its
+    climb from the first sixth (0.41) missed the 0.5 rule and it was labelled frozen."""
+    from diagnose_phi_runaway import label
+
+    assert label([0.52, 1.03, 0.87, 1.09, 1.02, 0.93], 13.2) == "runaway"
+    assert label([0.27, 0.27, 0.25, 0.29, 0.31, 0.29], 6.1) == "frozen"   # mild offset stays frozen
+    assert label([0.9, 0.9, 0.9, 0.9, 0.9, 0.9], 1.0) == "clean"          # high but not significant
+
+
 def test_pairs_skies_and_counts(tmp_path, capsys):
     from diagnose_phi_runaway import main
 

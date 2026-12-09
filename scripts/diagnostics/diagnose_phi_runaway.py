@@ -3,9 +3,12 @@ last third's mean over its sd (ROADMAP T1.2a, the A_phi = 1 trap; a runaway clim
 [30,60) from the first sixth and plateaus, at +0.9 to +3.2 so far; a frozen offset sits flat
 at |z| >~ 3).
 
-Each sky gets a label from those two rules, in [30,60): `runaway` if the last sixth sits
->= RUNAWAY_CLIMB above the first, else `frozen` if |z_last| >= FROZEN_Z, else `clean`. The rules
-are the heuristics above, not a calibrated test. `--baseline DIR` (one per ENSEMBLE_DIR, same
+Each sky gets a label from those rules, in [30,60): `runaway` if the last sixth sits
+>= RUNAWAY_CLIMB above the first, or if it sits at a high plateau (>= RUNAWAY_LEVEL with
+|z_last| >= FROZEN_Z; this catches a chain that jumped within the first sixth, e.g. no-mask r031
+of the scale-0.03 rescale run at +0.93); else `frozen` if |z_last| >= FROZEN_Z; else `clean`.
+RUNAWAY_LEVEL sits between the largest frozen offset seen (+0.41) and the smallest runaway
+plateau (+0.86). The rules are heuristics, not a calibrated test. `--baseline DIR` (one per ENSEMBLE_DIR, same
 order) pairs each sky with the same realization in another run, e.g. the rescale-move run against
 the no-move run; the pair must share `cl_phiphi_true` or it is refused. Chains made with the
 phi rescale move before its 2026-11-28 prior fix are refused (scripts/calibration/rescale_guard.py).
@@ -26,6 +29,7 @@ from rescale_guard import require_valid_phi_rescale  # noqa: E402
 
 BINS = {"[10,30)": (10, 30), "[30,60)": (30, 60), "[60,64)": (60, 64)}
 RUNAWAY_CLIMB = 0.5
+RUNAWAY_LEVEL = 0.6
 FROZEN_Z = 3.0
 
 
@@ -48,6 +52,8 @@ def sky_profile(f):
 
 def label(six, z_last):
     if six[-1] - six[0] >= RUNAWAY_CLIMB:
+        return "runaway"
+    if six[-1] >= RUNAWAY_LEVEL and abs(z_last) >= FROZEN_Z:
         return "runaway"
     if abs(z_last) >= FROZEN_Z:
         return "frozen"

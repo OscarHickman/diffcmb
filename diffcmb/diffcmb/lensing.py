@@ -245,7 +245,7 @@ def sample_cl_phiphi_given_phi(phi_packed: np.ndarray, lmax: int, rng=None,
 
     S = compute_sl_phi_np(phi_packed, lmax)
     # alpha = k_L/2 + a0 with k_L the packed vector's REAL dof at L, which is
-    # 2L (not 2L+1) because splittosingularalm forces Im(a_{L,1}) = 0. a0 is
+    # 2L+1 since PACKING_VERSION 2 restored Im(a_{L,1}) (only m = 0 is real). a0 is
     # the prior's InvGamma shape: -1 for the flat improper default, nu/2 for
     # the proper conjugate prior. Derived from the packing, not hardcoded.
     a0 = (prior_nu * 0.5) if use_proper_prior else -1.0

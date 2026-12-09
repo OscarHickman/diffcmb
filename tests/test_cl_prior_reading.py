@@ -84,3 +84,14 @@ def test_flat_prior_mean_references_refuse_a_strict_chain(tmp_path):
         cl_ratio_per_chain(str(f), LMAX)
     with pytest.raises(SystemExit, match="flat C_l prior only"):
         sky_biases(str(f), str(f))
+
+
+def test_coverage_footnote_matches_the_chains_spectrum_priors():
+    """aggregate_coverage_ranks said 'the implied C_l prior is improper flat' even for strict
+    chains, whose calibrated spectrum test is strict_sbc_ranks.py."""
+    from aggregate_coverage_ranks import spectrum_prior_note
+
+    assert "strict_sbc_ranks.py" in spectrum_prior_note([True, True])
+    assert "improper" not in spectrum_prior_note([True, True])
+    assert "flat and improper" in spectrum_prior_note([False, False])
+    assert "mix" in spectrum_prior_note([True, False])

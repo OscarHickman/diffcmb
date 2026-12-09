@@ -173,6 +173,17 @@ def realized_spectrum(S, lmax):
     return cl
 
 
+def spectrum_prior_note(strict_flags):
+    """The footnote on the spectrum rows, matched to the chains' C_l priors."""
+    if strict_flags and all(strict_flags):
+        return ("  These chains carry proper priors on both spectra, so a strict rank\n"
+                "  exists: the calibrated spectrum test is strict_sbc_ranks.py.")
+    if any(strict_flags):
+        return ("  The chains mix flat and proper spectrum priors; run strict_sbc_ranks.py\n"
+                "  on the strict ones for a calibrated spectrum test.")
+    return "  The implied C_l prior is flat and improper, so no strict spectrum rank exists."
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--indir", type=str,
@@ -198,10 +209,14 @@ def main():
 
     ell_bins = None
     records = {}  # (quantity, lo, hi) -> list of (rank, n_eff)
+    strict_flags = []  # per chain: proper priors on both spectra (strict SBC mode)
 
     for f in files:
         d = np.load(f, allow_pickle=True)
         require_valid_phi_rescale(d, f)  # pre-2026-11-28 rescale chains are invalid
+        strict_flags.append(all(
+            k in d.files and np.isfinite(float(d[k])) and float(d[k]) > 0.0
+            for k in ("cl_prior_nu", "cl_phiphi_prior_nu")))
         lmax = int(d["lmax"])
         n_lncl = lmax - 2
         n_real = lmax * (lmax + 1) // 2 - 3
@@ -347,8 +362,9 @@ def main():
     print("  means the truth sits below the whole posterior (posterior biased high);")
     print("  mean_u -> 1 the reverse. A U-shaped rank spread means the posterior is")
     print("  too narrow (overconfident); a central clump means too wide.")
-    print("  Field ranks are the calibration evidence. Spectrum rows are coverage")
-    print("  only -- the implied C_l prior is improper flat, so no strict rank exists.")
+    print("  Field ranks are the calibration evidence. Spectrum rows here are")
+    print("  interval coverage against realized power, not calibration.")
+    print(spectrum_prior_note(strict_flags))
     print("  With O(10) realizations these are weak tests; do not read a single")
     print("  flagged bin as a bug without reproducing it at larger N.")
 
