@@ -119,8 +119,8 @@ our sampler provides a joint posterior rather than a point estimate or a
 marginalised constraint; it is not competitive in speed but provides
 the calibration target these methods lack.
 
-\textbf{vs diffusion / score-based generative methods} \citep{Sotoudeh:2026}:
-diffusion samplers produce approximate uncorrelated samples quickly but discard
+\textbf{vs learned generative posterior samplers} \citep{Sotoudeh:2026}:
+generative samplers produce approximate uncorrelated samples quickly but discard
 the two distinguishing properties we build: a differentiable forward model and
 a statistically exact sampler.
 An exact sampler is what learned posteriors get validated against
@@ -604,13 +604,14 @@ arXiv:2510.26691
 \bibitem{Almanac}
 Sellentin, E., Loureiro, A., Whiteway, L., et al.\ 2023,
 \textit{Almanac: MCMC-based signal extraction of power spectra and maps on the sphere},
+OJAp, 6, 36,
 arXiv:2305.16134
 
 \bibitem{Commander}
-Eriksen, H.\ K., et al.\ 2004,
+Eriksen, H.\ K., O'Dwyer, I.\ J., Jewell, J.\ B., et al.\ 2004,
 \textit{Power spectrum estimation from high-resolution maps by Gibbs sampling},
 ApJS, 155, 227,
-arXiv:astro-ph/0407028
+astro-ph/0407028
 
 \bibitem{Carron:2017}
 Carron, J.\ \& Lewis, A.\ 2017,
@@ -628,7 +629,7 @@ arXiv:2112.09354
 % CMBLensing.jl — cite the published paper (Table II numbers used for comparison)
 Millea, M., et al.\ 2021,
 \textit{Optimal CMB Lensing Reconstruction and Parameter Estimation with SPTpol Data},
-ApJ, doi:10.3847/1538-4357/ac02bb,
+ApJ, 922, 259, doi:10.3847/1538-4357/ac02bb,
 arXiv:2012.01709
 
 \bibitem{Robnik:2022}
@@ -664,7 +665,7 @@ Doeser, L.\ \& Jasche, J.\ 2026,
 arXiv:2606.10023
 
 \bibitem{Sotoudeh:2026}
-Sotoudeh, M., Lemos, P.\ \& Perreault-Levasseur, L.\ 2026,
+Sotoudeh, H., Lemos, P.\ \& Perreault-Levasseur, L.\ 2026,
 \textit{A Fast Generative Framework for High-dimensional Posterior Sampling: Application to CMB Delensing},
 arXiv:2603.04535
 
