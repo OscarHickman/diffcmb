@@ -948,6 +948,7 @@ def run_gibbs_chain(
     cl_prior_nu=None,
     cl_prior_fid=None,
     phi_fixed=False,
+    alm_fixed=False,
 ):
     """Gibbs sampler alternating exact C_l | alm (inverse-Gamma) + alm | C_l steps.
 
@@ -1095,6 +1096,13 @@ def run_gibbs_chain(
     phi fixed at truth): ROADMAP T0.1 a uses it to separate phi
     marginalisation from the a_lm/C_l blocks. Returns the usual 5-tuple; every
     phi_samples row equals phi_initial.
+
+    `alm_fixed` (opt-in, default False; requires Block 3 and alm_sampler='hmc'):
+    the mirror image of phi_fixed. Step 2 is skipped, so a_lm stays at the a_lm
+    of `initial_params` for the whole chain (recorded as accepted, logp NaN).
+    With initial_params' a_lm = a_true this runs Blocks 1, 3 and 4 at the true
+    unlensed field: an SBC of the phi blocks and the lensing operator with the
+    a_lm block taken out (cold review 2026-12-09, ROADMAP A1 b).
     """
     if alm_sampler not in ('hmc', 'cg', 'messenger'):
         raise ValueError(f"alm_sampler must be 'hmc', 'cg', or 'messenger', got {alm_sampler!r}")
@@ -1114,6 +1122,16 @@ def run_gibbs_chain(
     # Snapshot, as for Block 4 below: never centre a prior on a caller-owned array.
     cl_prior_fid = (np.array(cl_prior_fid, dtype=np.float64, copy=True)
                     if cl_prior_nu is not None else None)
+    if alm_fixed:
+        if not sample_phi:
+            raise ValueError("alm_fixed=True needs Block 3 (cl_phiphi_full): with a_lm "
+                             "and phi both fixed nothing but C_l would move")
+        if phi_fixed:
+            raise ValueError("alm_fixed=True and phi_fixed=True together sample only C_l")
+        if alm_sampler != 'hmc':
+            raise ValueError("alm_fixed=True supports only alm_sampler='hmc'")
+        if initial_params is None:
+            raise ValueError("alm_fixed=True requires initial_params -- its a_lm is held fixed")
     if phi_fixed:
         if not sample_phi:
             raise ValueError("phi_fixed=True needs cl_phiphi_full: it runs the lensed "
@@ -1605,13 +1623,17 @@ def run_gibbs_chain(
             lncl_var.assign(
                 tf.constant(np.concatenate([np.zeros(2), new_lncl]), dtype=tf.float64)
             )
-            new_state, new_pkr = hmc_bootstrap_and_step(state_var)
-            state_var.assign(new_state)
+            if alm_fixed:
+                # a_lm held: state_var already carries alm_np under the new mass.
+                accepted = True
+                logp_val = float("nan")
+            else:
+                new_state, new_pkr = hmc_bootstrap_and_step(state_var)
+                state_var.assign(new_state)
+                accepted = bool(new_pkr.is_accepted.numpy())
+                logp_val = float(-new_pkr.accepted_results.target_log_prob.numpy())
 
-            accepted = bool(new_pkr.is_accepted.numpy())
-            logp_val = float(-new_pkr.accepted_results.target_log_prob.numpy())
-
-            if is_burnin:
+            if is_burnin and not alm_fixed:
                 gamma = 1.0 / ((i + 1) ** 0.6)
                 log_step = np.log(step_float) + gamma * (float(accepted) - target_accept)
                 step_float = float(np.clip(np.exp(log_step), 1e-7, 2.0))

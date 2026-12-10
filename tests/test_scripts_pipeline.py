@@ -159,6 +159,46 @@ def test_phi_fixed_truth_holds_phi_on_the_production_sky(tmp_path, smoke_ensembl
     assert "cl_phiphi_samples" not in d.files
 
 
+def test_alm_fixed_truth_holds_alm_and_samples_phi_on_the_production_sky(tmp_path, smoke_ensemble):
+    # Cold review 2026-12-09, ROADMAP A1 b: Block 2 off, a_lm held at the truth, the
+    # phi blocks sampled as in production on the SAME sky.
+    out = _run_chain(tmp_path, "--alm_fixed_truth")
+    assert "a_lm FIXED" in out
+    d = np.load(tmp_path / "chain_r001.npz")
+    base = np.load(smoke_ensemble / "chain_r001.npz")
+    assert bool(d["alm_fixed_truth"]) and not bool(base["alm_fixed_truth"])
+    np.testing.assert_array_equal(d["alm_true_packed"], base["alm_true_packed"])
+    np.testing.assert_array_equal(d["phi_true_packed"], base["phi_true_packed"])
+    alm = d["alm_samples"][:, LMAX - 2:]
+    np.testing.assert_allclose(alm, np.broadcast_to(d["alm_true_packed"], alm.shape),
+                               rtol=1e-10, atol=1e-14)
+    assert np.ptp(d["alm_samples"][:, :LMAX - 2], axis=0).min() > 0  # C_l still drawn
+    assert np.ptp(d["phi_samples"], axis=0).max() > 0                 # phi still sampled
+    assert "cl_phiphi_samples" in d.files
+
+
+def test_chain_id_keeps_the_sky_and_draws_a_new_start(tmp_path, smoke_ensemble):
+    # Cold review F4, ROADMAP A3: a second chain on the same sky.
+    _run_chain(tmp_path, "--chain_id", "1")
+    assert not (tmp_path / "chain_r001.npz").exists()
+    d = np.load(tmp_path / "chain_r001_c1.npz")
+    base = np.load(smoke_ensemble / "chain_r001.npz")
+    assert int(d["chain_id"]) == 1 and int(base["chain_id"]) == 0
+    for key in ("alm_true_packed", "phi_true_packed", "cl_true", "cl_phiphi_true"):
+        np.testing.assert_array_equal(d[key], base[key])
+    assert not np.allclose(d["phi_initial"], base["phi_initial"])
+
+
+@pytest.mark.parametrize("other", [("--phi_fixed_truth",), ("--start_truth",), ("--blind",)])
+def test_alm_fixed_truth_refuses_other_fixed_or_start_modes(tmp_path, other):
+    env = dict(os.environ, PYTHONPATH=os.path.join(REPO, "diffcmb"))
+    cmd = [sys.executable, os.path.join(SCRIPTS, "pipeline", "coverage_ensemble_chain.py"),
+           "--realization", "1", "--lmax", str(LMAX), "--nside", str(NSIDE),
+           "--outdir", str(tmp_path), "--alm_fixed_truth", *other]
+    res = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=300)
+    assert res.returncode != 0 and "--alm_fixed_truth does not combine" in res.stderr
+
+
 def test_start_truth_starts_alm_and_phi_at_the_truth_on_the_production_sky(tmp_path, smoke_ensemble):
     # ROADMAP T0.1 b: the two-start test. Same sky and blocks as the production
     # chain; only the start moves from (MAP, prior draw) to (a_lm, phi) = truth.

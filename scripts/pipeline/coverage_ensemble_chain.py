@@ -245,6 +245,18 @@ def main():
                         "with phi held at phi_true (no Block 3/4). Same sky as the "
                         "aware chain for the same realization and prior flags; the "
                         "production sampler's version of exact_dense_alm_reference.")
+    p.add_argument("--alm_fixed_truth", action="store_true",
+                   help="Cold review 2026-12-09 (ROADMAP A1 b): Blocks 1, 3 and 4 with the "
+                        "unlensed a_lm held at a_true (Block 2 off). The phi start is the "
+                        "production prior draw, so with --cl_prior_nu and "
+                        "--cl_phiphi_prior_nu the phi and C_L^phiphi ranks are strict SBC "
+                        "of the phi blocks and the lensing operator alone.")
+    p.add_argument("--chain_id", type=int, default=0,
+                   help="Several chains on one sky (cold review F4, ROADMAP A3): k > 0 "
+                        "offsets the Gibbs seed and the start-draw stream by 10000 k, so "
+                        "the sky (truth, noise) is unchanged and the start is a new "
+                        "independent draw, and names the output <tag>_rNNN_c<k>.npz. "
+                        "Write these to their own --outdir: ensemble readers glob chain_r*.")
     p.add_argument("--start_truth", action="store_true",
                    help="ROADMAP T0.1 b, DIAGNOSTIC ONLY, never SBC: start the chain "
                         "at (a_lm, phi, ln C_l) = truth instead of the MAP a_lm and an "
@@ -314,6 +326,14 @@ def main():
                                       or args.phi_fixed_truth):
         raise SystemExit("--data_map needs --mask_file (SMICA is inpainted inside the mask) "
                          "and has no truth for --start_truth or --phi_fixed_truth")
+    if args.alm_fixed_truth and (args.blind or args.start_truth or args.phi_fixed_truth
+                                 or args.data_map is not None):
+        raise SystemExit("--alm_fixed_truth does not combine with --blind, --start_truth, "
+                         "--phi_fixed_truth or --data_map")
+    if args.chain_id and args.blind:
+        raise SystemExit("--chain_id is for the joint chain; the blind fit has one start")
+    if args.chain_id < 0 or args.chain_id >= 100:
+        raise SystemExit("--chain_id must be in [0, 100)")
     sample_cl_phiphi = not (args.no_sample_cl_phiphi or args.phi_fixed_truth)
     strict = args.cl_prior_nu is not None
 
@@ -322,8 +342,10 @@ def main():
     tag = "blind" if args.blind else "chain"
     if args.data_map is not None:
         tag = "data_" + tag  # never resumed from, or globbed as, a simulated chain
-    ckpt = os.path.join(args.outdir, f"{tag}_r{r:03d}_ckpt.npz")
-    out = os.path.join(args.outdir, f"{tag}_r{r:03d}.npz")
+    csuf = f"_c{args.chain_id}" if args.chain_id else ""
+    ckpt = os.path.join(args.outdir, f"{tag}_r{r:03d}{csuf}_ckpt.npz")
+    out = os.path.join(args.outdir, f"{tag}_r{r:03d}{csuf}.npz")
+    chain_offset = 10_000 * args.chain_id  # start draw and Gibbs seed only; the sky is r's
 
     print(f"=== Coverage ensemble, realization {r} (lmax={lmax}, nside={nside}) ===")
     if strict:
@@ -433,7 +455,7 @@ def main():
     start_spectra = "fiducial" if strict else "truth"
     alm_start_hp, phi_start_hp = _synalm_pair(
         cl_tt_fid if strict else cl_true,
-        cl_phiphi_fid if strict else cl_phiphi_true, lmax, _STREAM_START + r
+        cl_phiphi_fid if strict else cl_phiphi_true, lmax, _STREAM_START + r + chain_offset
     )
     alm_start_packed = _alm_hp_to_packed(alm_start_hp, lmax)
     phi_start_packed = _alm_hp_to_packed(phi_start_hp, lmax)
@@ -469,7 +491,12 @@ def main():
     # carries the MAP start -- the ensemble script simply never inherited it,
     # so the equilibration gate and the production script were not running the
     # same pipeline.
-    if args.start_truth:
+    if args.alm_fixed_truth:
+        # Block 2 is off, so a_lm = a_true for the whole chain; Step 1 redraws C_l
+        # from it before ln C_l is used, as for --start_truth.
+        x0 = np.concatenate([np.log(cl_true[2:lmax]), alm_true_packed])
+        print("  a_lm FIXED at the truth (Blocks 1, 3, 4; Block 2 off): ROADMAP A1 b.")
+    elif args.start_truth:
         # The diagnostic start: no MAP, the truth itself. The sweep redraws C_l
         # from a_lm (Step 1) and C_L^phiphi from phi (Step 3a) before either is
         # used, so ln C_l = truth only seeds the first sweep's mass matrix.
@@ -573,12 +600,13 @@ def main():
         phi_block_n_probes=args.phi_block_n_probes,
         sample_cl_phiphi=sample_cl_phiphi,
         cl_phiphi_prior_nu=args.cl_phiphi_prior_nu if sample_cl_phiphi else None,
-        seed=r,
+        seed=r + chain_offset,
         checkpoint_path=ckpt,
         checkpoint_every=args.checkpoint_every,
         cl_prior_nu=args.cl_prior_nu,
         cl_prior_fid=cl_tt_fid if strict else None,
         phi_fixed=args.phi_fixed_truth,
+        alm_fixed=args.alm_fixed_truth,
         phi_rescale_move=args.phi_rescale_move,
         phi_rescale_proposal_scale=args.phi_rescale_proposal_scale,
         phi_rescale_mode=args.phi_rescale_mode,
@@ -653,6 +681,8 @@ def main():
         "cl_prior_nu": np.nan if not strict else float(args.cl_prior_nu),
         "cl_tt_fid": cl_tt_fid, "start_spectra": start_spectra,
         "phi_fixed_truth": bool(args.phi_fixed_truth),
+        "alm_fixed_truth": bool(args.alm_fixed_truth),
+        "chain_id": int(args.chain_id),
         # The exact start, so a harvest can check which start a chain had.
         "start_truth": bool(args.start_truth),
         "phi_start_scale": float(args.phi_start_scale),
