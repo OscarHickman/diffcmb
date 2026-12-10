@@ -12,6 +12,11 @@ Writes <indir>/expected_aware_bias_flat_prior.npz (per-bin expected mean for
 each noise model, plus the sky files used), which fig2_bias_reduction.py draws
 as the aware-fit reference band when its skies match the figure's.
 
+--noise_from DIR calibrates the effective noise on OTHER chains (e.g. the strict
+ensemble, SBC-checked) instead of the chains under test, each chain against its own
+cl_true; --out_name keeps that result apart from the figure's default band (cold
+review 2026-12-09, ROADMAP A5: the default upper edge is partly circular).
+
 Usage: PYTHONPATH=diffcmb .venv/bin/python scripts/calibration/expected_aware_bias_flat_prior.py [--indir DIR]
 """
 import os
@@ -30,14 +35,27 @@ from fig2_bias_reduction import BINS
 
 ap = argparse.ArgumentParser(description=__doc__)
 ap.add_argument("--indir", default="results/analysis/ens_exact_l64_A3000_n30_nu30_long")
-ind = ap.parse_args().indir
-OUT_NAME = "expected_aware_bias_flat_prior.npz"
+ap.add_argument("--noise_from", default=None,
+                help="chains to calibrate the effective noise on (default: --indir's own)")
+ap.add_argument("--out_name", default="expected_aware_bias_flat_prior.npz")
+args = ap.parse_args()
+ind = args.indir
+OUT_NAME = args.out_name
+if args.noise_from is not None and OUT_NAME == "expected_aware_bias_flat_prior.npz":
+    raise SystemExit("--noise_from needs its own --out_name: the default file is the figure's band")
 files = chain_files(ind)
 d0 = np.load(files[0])
 lmax = int(d0["lmax"])
 L, v = nul.packed_layout(lmax)
 k = np.bincount(L, minlength=lmax).astype(float)
-n_eff, _ = nul.effective_noise(files, lmax)
+if args.noise_from is None:
+    n_eff, _ = nul.effective_noise(files, lmax)
+else:
+    # effective_noise inverts with the first file's cl_true; strict truths differ per
+    # chain, so invert per chain and average N.
+    src = chain_files(args.noise_from)
+    n_eff = np.mean([nul.effective_noise([f], lmax)[0] for f in src], axis=0)
+    print(f"effective noise calibrated on {len(src)} chains from {args.noise_from}")
 n_nom = nul.nominal_noise(lmax, float(d0["noisesig"]), int(d0["nside"]))
 rng = np.random.default_rng(1)
 
@@ -79,6 +97,6 @@ for name, noise in (("effective", n_eff), ("nominal", n_nom)):
         )
 
 out = os.path.join(ind, OUT_NAME)
-np.savez(out, bins=np.array(BINS), files=np.array([os.path.basename(f) for f in files]),
+np.savez(out, bins=np.array(BINS), noise_from=str(args.noise_from or ind), files=np.array([os.path.basename(f) for f in files]),
          **saved)
 print(f"\nSaved {out}")

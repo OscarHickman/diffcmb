@@ -76,16 +76,16 @@ DEFAULT_OUT = "/cosma/apps/durham/dc-hick2/papers/7_DiffCMB/plots/figure4"
 EXPECTED_AWARE_FILE = "expected_aware_bias_flat_prior.npz"
 
 
-def expected_aware_band(indir, chain_names):
+def expected_aware_band(indir, chain_names, name=EXPECTED_AWARE_FILE):
     """(nominal, effective) expected aware bias per BINS entry, in %, or None.
 
     Refuses a result made from another set of skies (e.g. N = 24 while the
     figure has N = 48): a band that silently described different skies would
     mislead exactly where the figure is read.
     """
-    path = os.path.join(indir, EXPECTED_AWARE_FILE)
+    path = os.path.join(indir, name)
     if not os.path.exists(path):
-        print(f"  no {EXPECTED_AWARE_FILE}: aware reference band not drawn")
+        print(f"  no {name}: aware reference band not drawn")
         return None
     d = np.load(path)
     if sorted(map(str, d["files"])) != sorted(chain_names):
@@ -190,12 +190,16 @@ def main():
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--indir", required=True)
     p.add_argument("--outdir", default=DEFAULT_OUT)
+    p.add_argument("--expected_file", default=EXPECTED_AWARE_FILE,
+                   help="expectation-band file in --indir (expected_aware_bias_flat_prior.py "
+                        "--out_name); the default is the figure's")
     a = p.parse_args()
     os.makedirs(a.outdir, exist_ok=True)
 
     sky = []
     sky_pairs = pairs(a.indir)
-    band = expected_aware_band(a.indir, [os.path.basename(fa) for fa, _ in sky_pairs])
+    band = expected_aware_band(a.indir, [os.path.basename(fa) for fa, _ in sky_pairs],
+                               a.expected_file)
     for fa, fb in sky_pairs:
         rows, lmax = sky_biases(fa, fb)
         sky.append(rows)
