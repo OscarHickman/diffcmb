@@ -9,7 +9,9 @@ per-mode z there is calibrated (sd 1.02). Per sky and per ensemble this reads
   * R:     var(S) over the posterior / the sum of the per-mode variances of the terms of S
            (R > 1: the posterior moves the bin's mode powers together, as a shared amplitude would);
   * u_TT:  the truth's rank in the sampled bin-mean ln C_l^TT;
-  * zbar_alm: the mean per-mode a_lm z in the bin.
+  * zbar_alm: the mean per-mode a_lm z in the bin;
+  * ess_lowL: the median bulk ESS of the phi coordinates at L < 10 (to pick the skies for the
+           several-chains-per-sky run, ROADMAP A3).
 Then: corr(u_phi strict, u_phi flat) over the shared skies (a sky property, or an ensemble one?),
 and corr(u_phi, u_TT) and corr(u_phi, zbar_alm) within each ensemble (coupling through Blocks 1-2?).
 Candidates only; the a_lm-fixed SBC (A1 b) is the direct test.
@@ -29,6 +31,8 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "paper"))
+from fig_convergence import bulk_ess  # noqa: E402
 from review_chain_checks import BINS, chain_files, packed_lm  # noqa: E402
 
 SCATTER_BINS = BINS + ((20, 30), (30, 45), (45, 60))
@@ -44,7 +48,7 @@ def field_power_terms(samples, L, m, lmax, lo, hi):
 
 
 def sky_stats(d, L, m, lmax, lo, hi):
-    """(u_phi, z_S, R, u_TT, zbar_alm) for one chain and one bin."""
+    """(u_phi, z_S, R, u_TT, zbar_alm, ess_lowL) for one chain and one bin."""
     n_lncl = lmax - 2
     S, terms = field_power_terms(d["phi_samples"], L, m, lmax, lo, hi)
     S_true, _ = field_power_terms(d["phi_true_packed"][None, :], L, m, lmax, lo, hi)
@@ -58,7 +62,8 @@ def sky_stats(d, L, m, lmax, lo, hi):
     sel = (L >= lo) & (L < min(hi, lmax))
     alm = d["alm_samples"][:, n_lncl:][:, sel]
     z_alm = (alm.mean(0) - d["alm_true_packed"][sel]) / alm.std(0, ddof=1)
-    return u_phi, z_S, R, u_tt, float(z_alm.mean())
+    ess_low = float(np.median(bulk_ess(d["phi_samples"][:, L < 10])))
+    return u_phi, z_S, R, u_tt, float(z_alm.mean()), ess_low
 
 
 def posterior_mean_residual(d):
@@ -94,6 +99,8 @@ def report_a1(name, stats):
     print(f"    R median {np.median(a[:, 2]):.2f} (1 = no shared amplitude in the posterior)")
     print(f"    corr(u_phi, u_TT) {corr(a[:, 0], a[:, 3]):+.3f}; corr(u_phi, zbar_alm) "
           f"{corr(a[:, 0], a[:, 4]):+.3f}  (|r| > {1.96 / np.sqrt(n - 3):.2f} is 2 sigma)")
+    order = sorted(stats, key=lambda r: stats[r][5])[:8]
+    print("    lowest phi L < 10 ESS: " + ", ".join(f"r{r:03d} {stats[r][5]:.0f}" for r in order))
     return a
 
 
@@ -153,7 +160,7 @@ def main(argv=None):
     print("  (a high correlation means the offset follows the skies; a mean difference with low "
           "correlation means it follows the ensemble's C_l^TT prior)")
     np.savez(a.out, bin=np.array(a.bin), scatter_bins=np.array(SCATTER_BINS),
-             a1_columns=np.array(["u_phi", "z_S", "R", "u_TT", "zbar_alm"]), **saved)
+             a1_columns=np.array(["u_phi", "z_S", "R", "u_TT", "zbar_alm", "ess_lowL"]), **saved)
     print(f"\nwrote {a.out}")
     print("VERDICT: review_phi_bin_checks ran")
 

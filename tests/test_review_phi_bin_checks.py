@@ -51,6 +51,7 @@ def test_calibrated_posterior_gives_unit_z_and_no_shared_amplitude(tmp_path):
     assert abs(a[:, 0].mean() - 0.5) < 0.1
     assert 0.75 < a[:, 1].std(ddof=1) < 1.3
     assert 0.8 < np.median(a[:, 2]) < 1.2
+    assert np.median(a[:, 5]) > 0.6 * N_DRAW  # independent draws
 
 
 def test_too_wide_posterior_narrows_z_spread(tmp_path):
