@@ -343,7 +343,8 @@ truth in every chain.
 We run 12 independent chains at $\lmax = \placeholder{64}$, each with its own
 $(\alm^{\rm true}, \phi^{\rm true}, \mathrm{noise})$ triple drawn from the
 fiducial spectra and warm-started away from the truth, and rank the truth's
-binned power within each posterior.
+binned power within each posterior (the choice of test quantity sets the
+test's sensitivity; \citealt{Modrak:2023}).
 
 \subsubsection*{The rank statistic requires its own null}
 
@@ -499,7 +500,7 @@ Quantifies what joint sampling buys over a marginalised method.
 \subsection{Comparison with the flat-sky joint sampler CMBLensing.jl}
 \label{sec:cmblensing}
 
-CMBLensing.jl \citep{CMBLensing,Millea:2020} is the closest existing method:
+CMBLensing.jl \citep{CMBLensing,Millea:2019,Millea:2020} is the closest existing method:
 the only other code that samples a joint $(\text{field}, \phi)$ posterior rather
 than marginalising or point-estimating. It is flat-sky, which is the gap this
 work closes, so the comparison is a positioning statement rather than a
@@ -603,7 +604,7 @@ arXiv:2510.26691
 \bibitem{Almanac}
 Sellentin, E., Loureiro, A., Whiteway, L., et al.\ 2023,
 \textit{Almanac: MCMC-based signal extraction of power spectra and maps on the sphere},
-OJAp, 6, 36,
+OJAp, 6, doi:10.21105/astro.2305.16134,
 arXiv:2305.16134
 
 \bibitem{Commander}
@@ -667,6 +668,18 @@ arXiv:2606.10023
 Sotoudeh, H., Lemos, P.\ \& Perreault-Levasseur, L.\ 2026,
 \textit{A Fast Generative Framework for High-dimensional Posterior Sampling: Application to CMB Delensing},
 arXiv:2603.04535
+
+\bibitem{Millea:2019}
+Millea, M., Anderes, E.\ \& Wandelt, B.\ D.\ 2019,
+\textit{Bayesian delensing of CMB temperature and polarization},
+PRD, 100, 023509,
+arXiv:1708.06753
+
+\bibitem{Modrak:2023}
+Modr\'ak, M., Moon, A.\ H., Kim, S., et al.\ 2025,
+\textit{Simulation-based calibration checking for Bayesian computation: the choice of test quantities shapes sensitivity},
+Bayesian Analysis, 20, 2,
+arXiv:2211.02383
 
 \end{thebibliography}
 
