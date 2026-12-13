@@ -91,7 +91,7 @@ def sky_quantities(d, L: np.ndarray, m: np.ndarray, lmax: int) -> dict:
     bins = [(lo, min(hi, lmax)) for lo, hi in BINS if lo < min(hi, lmax)]
     return {
         "cltt": d["alm_samples"][:, :n_lncl],
-        "clpp": np.log(d["cl_phiphi_samples"]),
+        "clpp": d["cl_phiphi_samples"],  # already ln C_L^phiphi (samplers.py stores the log draw)
         "alm_power": np.stack([bin_power(alm, L, m, lo, hi) for lo, hi in bins], axis=1),
         "phi_power": np.stack([bin_power(phi, L, m, lo, hi) for lo, hi in bins], axis=1),
         "alm": alm,
