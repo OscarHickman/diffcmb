@@ -8,8 +8,8 @@
 #SBATCH --mem=48G
 #SBATCH --time=1:00:00
 #SBATCH -J p7figchn
-#SBATCH -o /cosma8/data/dp004/dc-hick2/diffcmb_coldreview/logs/%x_%j.out
-#SBATCH -e /cosma8/data/dp004/dc-hick2/diffcmb_coldreview/logs/%x_%j.err
+#SBATCH -o /cosma5/data/durham/dc-hick2/diffcmb/logs/%x_%j.out
+#SBATCH -e /cosma5/data/durham/dc-hick2/diffcmb/logs/%x_%j.err
 # #SBATCH --dependency=afterok:<jobid>   (template only; nothing to wait for)
 #
 # ROADMAP 1.1: rebuild only the paper figures that need the full chains, with the code of 131923d:
@@ -20,6 +20,8 @@
 # rebuilt on the login node and are not touched. Reads the flat nu=30 ensemble on /cosma5
 # (results/analysis is a symlink into /cosma5; each chain file is read once per script, about
 # 9 GB per pass, 2 passes), so it needs a node that mounts /cosma5: no m8, dine2 or mad01.
+# Logs go to /cosma5 too: the m5 nodes do not mount /cosma8, and job 12571715 (2026-12-16) died
+# in 2 s on m5004 because its log paths were on /cosma8.
 # Writes the PDFs in papers/7_DiffCMB/plots/{figure2,figure5,appendix}/ (overwrites them).
 # Dry run (prints the commands, runs nothing): DRYRUN=1 bash scripts/slurm/submit_fig_chain_rebuild.slurm
 set -u
