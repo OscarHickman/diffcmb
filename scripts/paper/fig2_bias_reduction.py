@@ -73,7 +73,8 @@ BINS = [(2, 10), (10, 20), (20, 30), (30, 45), (45, 64)]
 DEFAULT_OUT = "/cosma/apps/durham/dc-hick2/papers/7_DiffCMB/plots/figure4"
 
 
-EXPECTED_AWARE_FILE = "expected_aware_bias_flat_prior.npz"
+EXPECTED_AWARE_FILE = "expected_aware_bias_strictnoise.npz"
+EXPECTED_AWARE_FALLBACK = "expected_aware_bias_flat_prior.npz"
 
 
 def expected_aware_band(indir, chain_names, name=EXPECTED_AWARE_FILE):
@@ -84,6 +85,10 @@ def expected_aware_band(indir, chain_names, name=EXPECTED_AWARE_FILE):
     mislead exactly where the figure is read.
     """
     path = os.path.join(indir, name)
+    if not os.path.exists(path) and name == EXPECTED_AWARE_FILE:
+        alt = os.path.join(indir, EXPECTED_AWARE_FALLBACK)
+        if os.path.exists(alt):
+            path = alt
     if not os.path.exists(path):
         print(f"  no {name}: aware reference band not drawn")
         return None
@@ -174,7 +179,7 @@ def plot_aware_zoom(centres, mean, sem, band, keep, lmax, n, outpath):
             lo, hi = BINS[i][0], min(BINS[i][1], lmax)
             b_lo, b_hi = sorted((band[0][i], band[1][i]))
             ax.fill_between([lo, hi], b_lo, b_hi, color=ps.COL_AWARE, alpha=0.18, lw=0,
-                            label="exact-sampler expectation" if n_i == 0 else None)
+                            label=r"$\phi$-known expectation" if n_i == 0 else None)
     ax.errorbar(centres, mean[:, 0], sem[:, 0], fmt="s", ms=3.5, capsize=2,
                 color=ps.COL_AWARE, label="lensing-aware (this work)")
     ax.set_xlabel(r"multipole $\ell$ (bin centre)")
@@ -218,7 +223,7 @@ def main():
             lo, hi = BINS[i][0], min(BINS[i][1], lmax)
             b_lo, b_hi = sorted((band[0][i], band[1][i]))
             ax.fill_between([lo, hi], b_lo, b_hi, color=ps.COL_AWARE, alpha=0.18, lw=0,
-                            label="exact-sampler expectation (aware)" if n_i == 0 else None)
+                            label=r"$\phi$-known expectation (aware)" if n_i == 0 else None)
     ax.plot(centres, mean[:, 2], color=ps.COL_TRUTH, lw=0.9, ls="--",
             label="lensing received (expected blind)")
     ax.errorbar(centres - 0.6, mean[:, 1], sem[:, 1], fmt="o", ms=3.5, capsize=2,

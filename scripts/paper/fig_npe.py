@@ -106,7 +106,7 @@ def plot_width_ratio(vs, outpath):
             x = _centres(vs["bins"][j:j + 1])[0] + off + rng.uniform(-0.35, 0.35, wr.shape[0])
             ax.scatter(x, wr[:, j], s=2, color=col, alpha=0.25, lw=0, zorder=1)
     se = wr.std(0, ddof=1) / np.sqrt(wr.shape[0])
-    _per_block(ax, vs, wr.mean(0), se, "width, learned / exact", 1.0)
+    _per_block(ax, vs, wr.mean(0), se, "width, learned / reference", 1.0)
     ax.legend(loc="upper left", handletextpad=0.3)
     jt, jp = _headline(vs, TT), _headline(vs, PP)
     ps.stat_box(ax, f"{_bin_label(*HEADLINE_BIN)}: {wr[:, jt].mean():.2f} / {wr[:, jp].mean():.2f}",
@@ -137,7 +137,7 @@ def plot_width_ratio_ell(vs, outpath):
     ax.set_xlim(1.5, ell[-1] + 0.5)
     ax.set_ylim(min(0.85, w.mean(0).min() - 0.05), None)  # room for the stat box below the 1.0 line
     ax.set_xlabel(r"multipole $\ell$ or $L$")
-    ax.set_ylabel("width, learned / exact")
+    ax.set_ylabel("width, learned / reference")
     ax.legend(loc="upper left", handletextpad=0.3)
     h = per_ell_mean(vs, *HEADLINE_BIN)
     ps.stat_box(ax, f"{_bin_label(*HEADLINE_BIN)}: {h[TT]:.2f} / {h[PP]:.2f}", loc="lower right")
@@ -149,7 +149,7 @@ def plot_shift(vs, outpath):
     n = sh.shape[0]
     mean, se = sh.mean(0), sh.std(0, ddof=1) / np.sqrt(n)
     fig, ax = plt.subplots(figsize=ps.FIG_1COL)
-    _per_block(ax, vs, mean, se, "shift, (learned $-$ exact) / exact sd", 0.0)
+    _per_block(ax, vs, mean, se, "shift, (learned $-$ reference) / reference sd", 0.0)
     ax.legend(loc="upper left", handletextpad=0.3)
     pooled = vs["bins"][:, 0] < BAND_EDGE_LO
     zmax = np.max(np.abs(mean[pooled] / se[pooled]))
@@ -202,7 +202,7 @@ def plot_corr(vs, outpath):
     ticks = [f"${n}$" for n in names]
     ax.set_xticks(range(len(names)), ticks, rotation=90, fontsize=6)
     ax.set_yticks(range(len(names)), ticks, fontsize=6)
-    fig.colorbar(im, ax=ax, fraction=0.046, pad=0.03, label=r"$r_{\rm learned}-r_{\rm exact}$")
+    fig.colorbar(im, ax=ax, fraction=0.046, pad=0.03, label=r"$r_{\rm learned}-r_{\rm ref}$")
     off = ~np.eye(diff.shape[0], dtype=bool)
     ps.save(fig, outpath)
     return np.max(np.abs(diff[off]))
@@ -218,10 +218,10 @@ def plot_c2st(c2st, outpath):
     shape_key = "shape_matched" if "shape_matched" in c2st.files else "shape"
     fig, ax = plt.subplots(figsize=ps.FIG_1COL)
     edges = np.linspace(0.3, 1.0, 29)
-    series = (("raw", "learned vs exact", ps.COL_AWARE, "-"),
-              ("null", "exact vs exact", ps.COL_AWARE, ":"),
-              (shape_key, "learned vs exact, standardised", ps.COL_BLIND, "-"),
-              ("null_shape", "exact vs exact, standardised", ps.COL_BLIND, ":"))
+    series = (("raw", "learned vs reference", ps.COL_AWARE, "-"),
+              ("null", "reference vs reference", ps.COL_AWARE, ":"),
+              (shape_key, "learned vs reference, standardised", ps.COL_ALTMAP, "-"),
+              ("null_shape", "reference vs reference, standardised", ps.COL_ALTMAP, ":"))
     for key, label, col, ls in series:
         ax.hist(c2st[key], bins=edges, histtype="step", color=col, ls=ls, lw=1.2, label=label)
     ax.axvline(0.5, ymax=0.80, color="0.45", lw=0.7, ls="--", zorder=0)  # clear of the stat box

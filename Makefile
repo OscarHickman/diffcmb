@@ -55,7 +55,7 @@ figures:
 	${FIG_ENV} ${PYTHON} scripts/paper/fig_convergence.py --indir ${ENSEMBLE} --rank_thin ${FIG1_THIN}
 	${FIG_ENV} ${PYTHON} scripts/paper/fig1_validation.py --indir ${STRICT_ENSEMBLE} --thin ${FIG1_THIN} --outdir ${PLOTS}/figure3
 	${FIG_ENV} ${PYTHON} scripts/paper/fig1_validation.py --indir ${ENSEMBLE} --thin ${FIG1_THIN} --outdir plots/paper_unused/figure1_flatprior
-	${FIG_ENV} ${PYTHON} scripts/paper/fig4_joint_posterior.py --indir ${ENSEMBLE} --thin 45
+	${FIG_ENV} ${PYTHON} scripts/paper/fig_joint_coupling.py --vs ${NPE_FLOW}/vs_exact_strict.npz --checks results/analysis/review_20261209 --outdir ${PLOTS}/figure6
 	${FIG_ENV} ${PYTHON} scripts/paper/fig2_bias_reduction.py --indir ${ENSEMBLE}
 	${FIG_ENV} ${PYTHON} scripts/paper/fig3_uncertainty_propagation.py --indir ${ENSEMBLE}
 

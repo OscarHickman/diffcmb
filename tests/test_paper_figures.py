@@ -443,6 +443,28 @@ def test_fig_convergence_refuses_a_block4_off_ensemble(tmp_path):
         fc.load(str(ens))
 
 
+def test_fig_convergence_multichain_only_builds_panel(tmp_path):
+    import fig_convergence as fc
+
+    for name, val in (("s.npz", 1.15), ("f.npz", 1.85)):
+        np.savez(
+            tmp_path / name,
+            skies=np.array([0, 1]),
+            r000_rhat_cltt=np.array([1.02, val]),
+            r000_rhat_alm_power=np.array([1.05]),
+            r000_rhat_phi_power=np.array([1.12]),
+            r000_rhat_clpp=np.array([1.03]),
+            r001_rhat_cltt=np.array([1.03]),
+            r001_rhat_alm_power=np.array([1.04]),
+            r001_rhat_phi_power=np.array([1.10]),
+            r001_rhat_clpp=np.array([1.02]),
+        )
+    out = tmp_path / "convergence_multichain_rhat.pdf"
+    fc.plot_multichain_rhat(str(tmp_path / "s.npz"), str(tmp_path / "f.npz"), str(out))
+    w, h = _pdf_size_inches(out)
+    assert (w, h) == pytest.approx(paper_style.FIG_1COL, abs=1e-3)
+
+
 # ---------------------------------------------------------------------------
 # fig_schematic: the conditionals it prints are the ones the code draws
 # ---------------------------------------------------------------------------

@@ -75,10 +75,11 @@ def make(outdir: str) -> None:
 
     # ---------------- left: generative model -------------------------------
     L0, LW = 0.0, 0.445
-    panel_bg(ax, L0, LW, "Generative model")
+    panel_bg(ax, L0, LW, "(a) Generative model")
     c1, c2, bw = 0.02, 0.232, 0.193
     box(ax, c1, 0.70, bw, 0.20, r"Primary spectrum",
-        r"$C_\ell^{TT}$: fiducial $\Lambda$CDM" "\n" r"(flat prior in the sampler)",
+        r"$C_\ell^{TT}$: fiducial $\Lambda$CDM (flat)" "\n"
+        r"or $\mathrm{InvGamma}\!\left(\frac{\nu}{2},\frac{\nu C_\ell^{\rm fid}}{2}\right)$",
         ps.COL_CLTT)
     box(ax, c2, 0.70, bw, 0.20, r"Lensing spectrum",
         r"$C_L^{\phi\phi}\sim\mathrm{InvGamma}\!\left(\frac{\nu}{2},\frac{\nu C_L^{\rm fid}}{2}\right)$",
@@ -90,8 +91,8 @@ def make(outdir: str) -> None:
         r"$\phi_{LM}\sim\mathcal{N}(0,C_L^{\phi\phi})$" "\n" r"deflection $\nabla\phi(\hat n)$",
         ps.COL_PHI)
     box(ax, 0.05, 0.215, 0.345, 0.15, r"Lensing operator",
-        r"$\tilde T(\hat n)=T(\hat n+\nabla\phi)$, geodesic remap" "\n"
-        r"(exact evaluation at the deflected positions)", ps.COL_AWARE)
+        r"$\tilde T(\hat n)=T(\exp_{\hat n}(\nabla\phi))$, geodesic remap" "\n"
+        r"(exact evaluation at deflected positions)", ps.COL_AWARE)
     box(ax, 0.05, 0.02, 0.345, 0.14, r"Data",
         r"$d(\hat n)=\tilde T(\hat n)+n(\hat n)$,  $n\sim\mathcal{N}(0,\mathbf{N})$", GREY,
         alpha=0.07)
@@ -103,12 +104,13 @@ def make(outdir: str) -> None:
 
     # ---------------- right: Gibbs sampler ---------------------------------
     R0, RW = 0.46, 0.54
-    panel_bg(ax, R0, RW, "Joint Gibbs sampler (one sweep)")
+    panel_bg(ax, R0, RW, "(b) Joint Gibbs sampler (one sweep)")
     bx, bwid, bh = 0.475, 0.455, 0.19
     ys = (0.715, 0.49, 0.265, 0.04)
     box(ax, bx, ys[0], bwid, bh, r"Block 1: $C_\ell^{TT}\,|\,a_{\ell m}$",
-        r"$\mathrm{InvGamma}\!\left(\frac{2\ell+1}{2}-1,\,\frac{S_\ell}{2}\right)$,  "
-        r"$S_\ell=\sum_m|a_{\ell m}|^2$" "\n" "exact conjugate draw", ps.COL_CLTT)
+        r"$\mathrm{InvGamma}\!\left(\frac{2\ell+1}{2}-1,\,\frac{S_\ell}{2}\right)$ [flat] or "
+        r"$\left(\frac{2\ell+1+\nu}{2},\,\frac{S_\ell+\nu C_\ell^{\rm fid}}{2}\right)$" "\n"
+        r"$S_\ell=\sum_m|a_{\ell m}|^2$, exact conjugate draw", ps.COL_CLTT)
     box(ax, bx, ys[1], bwid, bh, r"Block 2: $a_{\ell m}\,|\,C_\ell^{TT},\phi,d$",
         "Hamiltonian Monte Carlo; gradients by" "\n"
         "automatic differentiation through the SHT", ps.COL_ALM)

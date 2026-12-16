@@ -123,6 +123,54 @@ def per_multipole_median(values: np.ndarray, ell_of_coord: np.ndarray, ells) -> 
     return np.array([np.median(values[ell_of_coord == ell]) for ell in ells])
 
 
+def plot_multichain_rhat(strict_npz: str, flat_npz: str, outpath: str) -> None:
+    """Between-chain rank-normalised split-R-hat across dispersed 4-chain skies (unclipped)."""
+    ps.apply()
+    ds = np.load(strict_npz)
+    df = np.load(flat_npz)
+    fig, ax = plt.subplots(figsize=ps.FIG_1COL)
+    block_specs = (
+        ("rhat_cltt", 1, r"$C_\ell^{TT}$", -0.24),
+        ("rhat_alm_power", 2, r"$a_{\ell m}$ power", -0.08),
+        ("rhat_phi_power", 3, r"$\phi$ power", +0.08),
+        ("rhat_clpp", 4, r"$C_L^{\phi\phi}$", +0.24),
+    )
+    skies_s = [int(r) for r in ds["skies"]]
+    skies_f = [int(r) for r in df["skies"]]
+    xs, ticks = [], []
+    pos = 0
+    ymax = 1.25
+    for ens_tag, d, skies, marker, mfc_mode in (
+        ("S", ds, skies_s, "o", "fill"),
+        ("F", df, skies_f, "s", "hollow"),
+    ):
+        for r in skies:
+            xs.append(pos)
+            ticks.append(f"{ens_tag}{r:02d}")
+            for key, blk, lab, dx in block_specs:
+                val = float(np.max(d[f"r{r:03d}_{key}"]))
+                ymax = max(ymax, val)
+                col = COL_BLOCK[blk]
+                mfc = col if mfc_mode == "fill" else "white"
+                lbl = lab if (ens_tag == "S" and r == skies_s[0]) else None
+                ax.plot(pos + dx, val, marker, ms=3.4, color=col, mfc=mfc, mew=0.8, label=lbl)
+            pos += 1
+        if ens_tag == "S":
+            ax.axvline(pos - 0.5, color="0.80", lw=0.7, ls=":")
+    ax.axhline(RHAT_TARGET, color="0.35", ls="--", lw=0.8)
+    ax.axhline(1.0, color=ps.COL_NULL, lw=0.7)
+    ax.set_xticks(xs)
+    ax.set_xticklabels(ticks, rotation=90, fontsize=5.8)
+    ax.set_xlim(-0.6, pos - 0.4)
+    ax.set_ylim(0.98, 1.12 * ymax)
+    ax.set_xlabel("4-chain sky (filled: strict S, open: flat F)")
+    ax.set_ylabel(r"max 4-chain split-$\hat R$")
+    ax.legend(loc="upper left", ncol=2, fontsize=6.1, columnspacing=0.6, handletextpad=0.25)
+    ps.stat_box(ax, "0/16 skies $\\leq 1.01$\nhealthy max 1.05 to 1.22", loc="upper left",
+                xy=(0.13, 0.74), fontsize=6.3)
+    ps.save(fig, outpath)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -130,9 +178,20 @@ def main():
     p.add_argument("--outdir", default=DEFAULT_OUT)
     p.add_argument("--rank_thin", type=int, default=10,
                    help="Thinning figure 1's rank test uses (sets the draws/chain line).")
+    p.add_argument("--multichain_strict", default=None,
+                   help="Optional multichain_rhat_strict.npz for 4-chain R-hat panel.")
+    p.add_argument("--multichain_flat", default=None,
+                   help="Optional multichain_rhat_long.npz for 4-chain R-hat panel.")
+    p.add_argument("--multichain_only", action="store_true",
+                   help="Build only convergence_multichain_rhat.pdf from summary .npz files.")
     a = p.parse_args()
     ps.apply()
     os.makedirs(a.outdir, exist_ok=True)
+    if a.multichain_strict and a.multichain_flat:
+        plot_multichain_rhat(a.multichain_strict, a.multichain_flat,
+                             os.path.join(a.outdir, "convergence_multichain_rhat.pdf"))
+        if a.multichain_only:
+            return
 
     chains, lmax = load(a.indir)
     n_cl = lmax - 2
@@ -173,7 +232,7 @@ def main():
         ax.plot(sw, centred[i], lw=0.45, color=col)
     ax.axhline(0.0, color="0.3", lw=0.6)
     ax.set_xlim(sw[0], sw[-1])
-    lim = 1.15 * np.abs(centred).max()
+    lim = 1.25 * max(np.abs(lo).max(), np.abs(hi).max())
     ax.set_ylim(-lim, 1.35 * lim)
     ax.set_xlabel("Gibbs sweep")
     ax.set_ylabel(r"$\log\mathcal{P}-\langle\log\mathcal{P}\rangle_{\rm chain}$")
@@ -192,7 +251,8 @@ def main():
     ax.set_xlabel(r"multipole $\ell$ or $L$")
     ax.set_ylabel(r"rank-normalised split-$\hat R$")
     ax.set_xlim(2, lmax - 1)
-    ax.set_ylim(0.99, None)
+    rmax = max(float(np.max(v)) for v in rhat.values())
+    ax.set_ylim(0.99, max(1.21, 1.03 * rmax))
     ax.legend(loc="upper right", ncol=2, columnspacing=0.8, handlelength=1.2)
     frac = {k: float(np.mean(rhat[k] > RHAT_TARGET)) for k in rhat}
     ps.stat_box(ax, rf"$\hat R>{RHAT_TARGET}$, Blocks 1/2/3/4:" "\n"

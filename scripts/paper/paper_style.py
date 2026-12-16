@@ -133,6 +133,12 @@ def stat_box(ax, text: str, loc: str = "upper left", xy=None, **kw) -> None:
             linespacing=1.35, **kw)
 
 
+def panel_label(ax, text: str, xy=(0.02, 0.97), **kw) -> None:
+    """Subpanel letter such as '(a)' placed quietly inside the upper-left corner."""
+    ax.text(xy[0], xy[1], text, transform=ax.transAxes, ha="left", va="top",
+            fontsize=kw.pop("fontsize", 8), color=kw.pop("color", "0.10"), **kw)
+
+
 def save(fig, path: str) -> None:
     fig.savefig(path)
     plt.close(fig)

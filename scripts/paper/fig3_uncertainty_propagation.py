@@ -260,7 +260,8 @@ def plot_curves(L, sigma_post, nl_qe, cl_pp, outpath, l_eq=UNRELIABLE_L_MAX):
     ps.save(fig, outpath)
 
 
-def plot_ratio(L, sigma_post, nl_qe, cl_pp, per_chain_var, outpath, l_eq=UNRELIABLE_L_MAX):
+def plot_ratio(L, sigma_post, nl_qe, cl_pp, per_chain_var, outpath, l_eq=UNRELIABLE_L_MAX,
+               scatter_npz=None):
     """Joint posterior width divided by the QE-plus-prior width, BINNED.
 
     Below 1 means the joint sampler extracts more about phi than the quadratic
@@ -298,7 +299,21 @@ def plot_ratio(L, sigma_post, nl_qe, cl_pp, per_chain_var, outpath, l_eq=UNRELIA
 
     ax.errorbar(centres, vals, yerr=errs, fmt="o-", color=ps.COL_AWARE,
                 ms=3.4, capsize=2, lw=1.2,
-                elinewidth=0.8, capthick=0.8)
+                elinewidth=0.8, capthick=0.8, label="posterior width")
+    if scatter_npz is not None and os.path.exists(scatter_npz):
+        sc = np.load(scatter_npz)
+        if "flat_scatter_ratio_L" in sc.files:
+            rl = np.asarray(sc["flat_scatter_ratio_L"], float)
+            s_c, s_v = [], []
+            for lo, hi in L_BINS:
+                sel = (L >= max(lo, l_eq)) & (L < min(hi, rl.size))
+                if np.sum(sel) >= MIN_BIN_MULTIPOLES:
+                    s_c.append(0.5 * (max(lo, l_eq) + hi))
+                    s_v.append(float(np.sqrt(np.mean(rl[sel] ** 2))))
+            if s_v:
+                ax.plot(s_c, s_v, "s--", color=ps.COL_QE, ms=3.2, lw=1.0,
+                        label="rms($\\langle\\phi\\rangle-\\phi_{\\rm true}$)")
+                ax.legend(loc="upper left", fontsize=6.5)
     ax.axvspan(2, l_eq, color=ps.COL_NULL, alpha=0.30, lw=0)
     ax.set_xlim(0, L[-1] + 2)
     ax.set_xlabel(r"multipole $L$")
@@ -326,6 +341,9 @@ def main():
                          "record it (checked against the QE validation run)")
     ap.add_argument("--validation",
                     default="results/analysis/qe_noise_validation_exact_A3000_n30.npz")
+    ap.add_argument("--scatter_npz",
+                    default="results/analysis/review_20261209/phi_bin_checks.npz",
+                    help="Optional phi_bin_checks.npz to overlay empirical truth-scatter ratio.")
     ap.add_argument(
         "--outdir",
         # paper renumbered 2026-10-26 (was figure3)
@@ -355,7 +373,8 @@ def main():
     plot_curves(L, sigma_post, nl_qe, cl_pp,
                 os.path.join(args.outdir, "phi_uncertainty_vs_L.pdf"), l_eq=l_eq)
     plot_ratio(L, sigma_post, nl_qe, cl_pp, per_chain_var,
-               os.path.join(args.outdir, "phi_uncertainty_ratio.pdf"), l_eq=l_eq)
+               os.path.join(args.outdir, "phi_uncertainty_ratio.pdf"), l_eq=l_eq,
+               scatter_npz=args.scatter_npz)
 
 
 if __name__ == "__main__":

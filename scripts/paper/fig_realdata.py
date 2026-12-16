@@ -66,6 +66,9 @@ def panel_tt(ax, s, s_alt):
     ax.set_xlim(1.5, ell[-1] + 0.5)
     ax.set_ylim(0, None)
     r = s["C_l^TT/planck_over_median"][_bulk(list(s["columns"]))]
+    if s_alt is not None:
+        r_alt = s_alt["C_l^TT/planck_over_median"][_bulk(list(s_alt["columns"]))]
+        r = np.concatenate([r, r_alt])
     ps.stat_box(ax, rf"Planck / posterior, $\ell \geq {BULK_FROM_ELL}$: {r.min():.2f} to {r.max():.2f}",
                 loc="lower right")
     ax.legend(loc="upper center", frameon=False, fontsize=6.5)

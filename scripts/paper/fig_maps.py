@@ -165,9 +165,9 @@ def main():
           r"lensing signal $\tilde T-T$ [$\mu$K]",
           stat=r"$\sigma_{\rm pix}=" + f"{dT.std():.1f}" + r"\,\mu$K")
     panel(mollweide(phi_true), stem("map_true_phi.pdf"), "PuOr_r", phi_lim,
-          r"true $\phi\;[\times10^{-4}]$")
+          r"true $\phi\;[\times10^{-4},\;A_\phi=3000]$")
     panel(mollweide(phi_mean), stem("map_mean_phi.pdf"), "PuOr_r", phi_lim,
-          r"posterior mean $\langle\phi\rangle\;[\times10^{-4}]$",
+          r"posterior mean $\langle\phi\rangle\;[\times10^{-4},\;A_\phi=3000]$",
           stat=f"$r = {r:.2f}$")
     panel(mollweide(z), stem("map_residual_phi.pdf"), "RdBu_r", 3.0,
           r"$(\langle\phi\rangle-\phi_{\rm true})/\sigma_\phi$",

@@ -50,20 +50,23 @@ def _label(lo, hi):
 
 
 def plot_panel(mean, se, bins, title, outpath):
-    fig, ax = plt.subplots(figsize=(ps.FIG_1COL[0], ps.FIG_1COL[0] * 0.85))
-    im = ax.imshow(mean, cmap="RdBu_r", vmin=-LIM, vmax=LIM, aspect="auto")
+    fig, ax = plt.subplots(figsize=(ps.FIG_1COL[0], 2.75))
+    im = ax.imshow(mean, cmap="RdBu_r", vmin=-LIM, vmax=LIM)
     sig = significant(mean, se)
     for i in range(mean.shape[0]):
         for j in range(mean.shape[1]):
-            txt = f"{mean[i, j]:+.3f}" + ("*" if sig[i, j] else "")
-            ax.text(j, i, txt, ha="center", va="center", fontsize=6)
-    ax.set_xticks(range(N_TT), [_label(*b) for b in bins[N_TT:]], fontsize=6)
-    ax.set_yticks(range(N_TT), [_label(*b) for b in bins[:N_TT]], fontsize=6)
+            txt = f"${mean[i, j]:+.3f}$" + ("*" if sig[i, j] else "")
+            col = "white" if abs(mean[i, j]) > 0.65 * LIM else "black"
+            ax.text(j, i, txt, ha="center", va="center", fontsize=6.3, color=col)
+    ax.set_xticks(range(N_TT), [_label(*b) for b in bins[N_TT:]], fontsize=6.3)
+    ax.set_yticks(range(N_TT), [_label(*b) for b in bins[:N_TT]], fontsize=6.3)
     ax.set_xlabel(r"$C_L^{\phi\phi}$ bin")
-    ax.set_ylabel(r"$C_\ell^{TT}$ bin", labelpad=2)
+    ax.set_ylabel(r"$C_\ell^{TT}$ bin", labelpad=1)
+    ax.tick_params(top=False, right=False)
     ax.set_title(title, fontsize=8)
-    fig.colorbar(im, ax=ax, fraction=0.046, pad=0.03, label=r"posterior correlation $r$")
-    fig.subplots_adjust(left=0.24, right=0.86, bottom=0.16, top=0.92)
+    cb = fig.colorbar(im, ax=ax, fraction=0.044, pad=0.025)
+    cb.set_label(r"posterior correlation $r$", fontsize=7)
+    cb.ax.tick_params(labelsize=6.3)
     ps.save(fig, outpath)
 
 
