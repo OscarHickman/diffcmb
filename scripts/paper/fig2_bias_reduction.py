@@ -69,8 +69,8 @@ from diffcmb.alm_utils import packed_dof_per_multipole, packed_length  # noqa: E
 from diffcmb.lensing import _alm_packed_to_hp, exact_lens_np  # noqa: E402
 
 BINS = [(2, 10), (10, 20), (20, 30), (30, 45), (45, 64)]
-# paper renumbered 2026-10-26 (was figure2)
-DEFAULT_OUT = "/cosma/apps/durham/dc-hick2/papers/7_DiffCMB/plots/figure4"
+# paper renumbered: schematic removed -> bias is figure3
+DEFAULT_OUT = "/cosma/apps/durham/dc-hick2/papers/7_DiffCMB/plots/figure3"
 
 
 EXPECTED_AWARE_FILE = "expected_aware_bias_strictnoise.npz"
@@ -170,23 +170,30 @@ def sky_biases(fa, fb):
 
 
 def plot_aware_zoom(centres, mean, sem, band, keep, lmax, n, outpath):
-    """(c) the aware residual alone, at a scale where the exact-sampler band
-    is readable: at panel (a)'s -40..+10 % it is a sliver."""
-    fig, ax = plt.subplots(figsize=ps.FIG_1COL)
-    ax.axhline(0.0, color="0.3", lw=0.6)
+    """(c) the aware residual alone, at a scale where the phi-known expectation
+    bracket is readable: at panel (a)'s -40..+10 % it is a sliver."""
+    fig, ax = ps.fixed_1col_panel(scale_for_3col=True, left=0.72, bottom=0.59, right=0.08, top=0.09)
+    ax.axhline(0.0, color="0.45", lw=0.85, ls=":")
+    ylo, yhi = -1.35, 1.95
     if band is not None:
-        for n_i, i in enumerate(keep):
-            lo, hi = BINS[i][0], min(BINS[i][1], lmax)
-            b_lo, b_hi = sorted((band[0][i], band[1][i]))
-            ax.fill_between([lo, hi], b_lo, b_hi, color=ps.COL_AWARE, alpha=0.18, lw=0,
-                            label=r"$\phi$-known expectation" if n_i == 0 else None)
-    ax.errorbar(centres, mean[:, 0], sem[:, 0], fmt="s", ms=3.5, capsize=2,
-                color=ps.COL_AWARE, label="lensing-aware (this work)")
-    ax.set_xlabel(r"multipole $\ell$ (bin centre)")
-    ax.set_ylabel(r"aware bias in $C_\ell^{TT}$ (%)")
+        edges = [BINS[keep[0]][0]] + [min(BINS[i][1], lmax) for i in keep]
+        lo_vals = [min(band[0][i], band[1][i]) for i in keep]
+        hi_vals = [max(band[0][i], band[1][i]) for i in keep]
+        ax.stairs(hi_vals, edges, color="0.35", lw=0.95, ls="--",
+                  label=r"$\phi$-known bracket")
+        ax.stairs(lo_vals, edges, color="0.35", lw=0.95, ls="--")
+        ylo = min(ylo, min(lo_vals) - 0.35)
+        yhi = max(yhi, max(hi_vals) + 0.55)
+    ylo = min(ylo, float(np.min(mean[:, 0] - sem[:, 0])) - 0.30)
+    yhi = max(yhi, float(np.max(mean[:, 0] + sem[:, 0])) + 0.55)
+    ax.errorbar(centres, mean[:, 0], sem[:, 0], fmt="s", ms=4.3, capsize=2.5,
+                lw=1.1, elinewidth=1.0, color=ps.COL_AWARE, label="Joint sampler")
+    ax.set_xlabel(r"Multipole $\ell$ (bin centre)")
+    ax.set_ylabel(r"Joint bias in $C_\ell^{TT}\ [\%]$")
     ax.set_xlim(0, lmax)
-    ax.legend(loc="best")
-    ps.stat_box(ax, f"{n} skies", loc="lower right")
+    ax.set_ylim(ylo, yhi)
+    ax.legend(loc="lower right", fontsize=10.2, handlelength=1.45, handletextpad=0.35)
+    ps.panel_label(ax, "(c)", xy=(0.03, 0.95), fontsize=13.5)
     ps.save(fig, outpath)
 
 
@@ -216,33 +223,25 @@ def main():
     sem = (np.nanstd(sky, axis=0, ddof=1) / np.sqrt(n))[keep]
 
     # (a) bias by bin ------------------------------------------------------
-    fig, ax = plt.subplots(figsize=ps.FIG_1COL)
-    ax.axhline(0.0, color="0.3", lw=0.6)
-    if band is not None:
-        for n_i, i in enumerate(keep):
-            lo, hi = BINS[i][0], min(BINS[i][1], lmax)
-            b_lo, b_hi = sorted((band[0][i], band[1][i]))
-            ax.fill_between([lo, hi], b_lo, b_hi, color=ps.COL_AWARE, alpha=0.18, lw=0,
-                            label=r"$\phi$-known expectation (aware)" if n_i == 0 else None)
-    ax.plot(centres, mean[:, 2], color=ps.COL_TRUTH, lw=0.9, ls="--",
-            label="lensing received (expected blind)")
-    ax.errorbar(centres - 0.6, mean[:, 1], sem[:, 1], fmt="o", ms=3.5, capsize=2,
-                color=ps.COL_BLIND, label="lensing-blind")
-    ax.errorbar(centres + 0.6, mean[:, 0], sem[:, 0], fmt="s", ms=3.5, capsize=2,
-                color=ps.COL_AWARE, label="lensing-aware (this work)")
-    ax.set_xlabel(r"multipole $\ell$ (bin centre)")
-    ax.set_ylabel(r"bias in $C_\ell^{TT}$ (%)")
+    fig, ax = ps.fixed_1col_panel(scale_for_3col=True, left=0.72, bottom=0.59, right=0.08, top=0.09)
+    ax.axhline(0.0, color="0.45", lw=0.85, ls=":")
+    ax.plot(centres, mean[:, 2], color=ps.COL_TRUTH, lw=1.1, ls="--",
+            label="Lensing received")
+    ax.errorbar(centres - 0.6, mean[:, 1], sem[:, 1], fmt="o", ms=4.3, capsize=2.5,
+                lw=1.1, elinewidth=1.0, color=ps.COL_BLIND, label="Lensing-blind")
+    ax.errorbar(centres + 0.6, mean[:, 0], sem[:, 0], fmt="s", ms=4.3, capsize=2.5,
+                lw=1.1, elinewidth=1.0, color=ps.COL_AWARE, label="Joint sampler")
+    ax.set_xlabel(r"Multipole $\ell$ (bin centre)")
+    ax.set_ylabel(r"Bias in $C_\ell^{TT}\ [\%]$")
     ax.set_xlim(0, lmax)
-    ax.legend(loc="best")
+    ymin = min(-46.0, float(np.nanmin(mean[:, 1] - sem[:, 1])) - 4.0)
+    ymax = max(13.5, float(np.nanmax(mean[:, 1] + sem[:, 1])) + 6.5)
+    ax.set_ylim(ymin, ymax)
+    ax.legend(loc="lower left", fontsize=10.2, handlelength=1.45, handletextpad=0.35)
+    ps.panel_label(ax, "(a)", xy=(0.03, 0.95), fontsize=13.5)
     blind_abs = np.nanmean(np.abs(mean[:, 1]))
     aware_abs = np.nanmean(np.abs(mean[:, 0]))
-    # No "bias reduction" percentage here: the blind bias is the lensing each sky
-    # received, which the amplification A_phi sets, so blind/aware ratios measure
-    # A_phi, not the sampler (and 93.6 % sits beside the retracted 93.7 %). The
-    # A_phi-independent number is how far the blind fit lands from the lensing.
     blind_off = np.nanmax(np.abs(mean[:, 1] - mean[:, 2]))
-    ps.stat_box(ax, f"{n} skies\n" r"$|{\rm blind}-{\rm received}|\leq$" f" {blind_off:.1f}%",
-                loc="upper right")
     ps.save(fig, os.path.join(a.outdir, "bias_by_bin.pdf"))
     plot_aware_zoom(centres, mean, sem, band, keep, lmax, n,
                     os.path.join(a.outdir, "bias_aware_zoom.pdf"))
@@ -250,25 +249,25 @@ def main():
     # (b) per sky, bin with the largest lensing effect ----------------------
     j = keep[int(np.nanargmax(np.abs(mean[:, 2])))]
     x = sky[:, j, 2]
-    fig, ax = plt.subplots(figsize=ps.FIG_1COL)
+    fig, ax = ps.fixed_1col_panel(scale_for_3col=True, left=0.72, bottom=0.59, right=0.08, top=0.09)
     # Zoom to the data: a symmetric +/-lim frame left the 48 skies in one corner.
     x_pad = 0.15 * (np.nanmax(x) - np.nanmin(x))
     xlim = (np.nanmin(x) - x_pad, np.nanmax(x) + x_pad)
     yall = np.concatenate([sky[:, j, 1], sky[:, j, 0], [0.0]])
-    y_pad = 0.08 * (np.nanmax(yall) - np.nanmin(yall))
-    ylim = (np.nanmin(yall) - y_pad, np.nanmax(yall) + y_pad)
-    ax.plot(xlim, xlim, color=ps.COL_NULL, lw=0.8)
-    ax.axhline(0.0, color="0.3", lw=0.6)
-    ax.plot(x, sky[:, j, 1], "o", ms=3.5, color=ps.COL_BLIND, label="lensing-blind")
-    ax.plot(x, sky[:, j, 0], "s", ms=3.5, color=ps.COL_AWARE, label="lensing-aware")
+    yspan = np.nanmax(yall) - np.nanmin(yall)
+    ylim = (np.nanmin(yall) - 0.08 * yspan, np.nanmax(yall) + 0.25 * yspan)
+    ax.plot(xlim, xlim, color="0.45", lw=0.9, ls="--")
+    ax.axhline(0.0, color="0.45", lw=0.85, ls=":")
+    ax.plot(x, sky[:, j, 1], "o", ms=4.0, color=ps.COL_BLIND, label="Lensing-blind")
+    ax.plot(x, sky[:, j, 0], "s", ms=4.0, color=ps.COL_AWARE, label="Joint sampler")
     jlo, jhi = BINS[j][0], min(BINS[j][1], lmax)
-    ax.set_xlabel(rf"lensing received, $\ell\in[{jlo},{jhi})$ (%)")
-    ax.set_ylabel(r"bias in $C_\ell^{TT}$ (%)")
+    ax.set_xlabel(rf"Lensing received, $\ell\in[{jlo},{jhi})\ [\%]$")
+    ax.set_ylabel(r"Bias in $C_\ell^{TT}\ [\%]$")
     ax.set_xlim(*xlim)
     ax.set_ylim(*ylim)
-    ax.legend(loc="center left")
+    ax.legend(loc="center left", fontsize=10.2, handletextpad=0.35)
+    ps.panel_label(ax, "(b)", xy=(0.03, 0.95), fontsize=13.5)
     r_blind = float(np.corrcoef(x, sky[:, j, 1])[0, 1])
-    ps.stat_box(ax, rf"$r_{{\rm blind}}={r_blind:.2f}$", loc="lower right")
     ps.save(fig, os.path.join(a.outdir, "bias_per_sky.pdf"))
 
     print("\nCAPTION FACTS (do not draw these into the panels):")

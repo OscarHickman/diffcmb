@@ -540,13 +540,7 @@ def plot_power_curve(n_real, n_draws, n_rep, seed, outpath, n_tests=8):
 
 
 def write_power_table(shifts, p_mean, scales, p_sd, knee, n_real, n_draws, n_tests, stem):
-    """<stem>.csv and <stem>.tex: the power curve as the paper's table.
-
-    Written by the same run as the curve, so the table and the figure can
-    never disagree. Columns: power at alpha/n_tests (the test p_bin applies),
-    then for one uncorrected test. The tex adds the spread's power against a
-    posterior whose width is wrong by sd_scale.
-    """
+    """<stem>.csv and <stem>.tex: the power curve as the paper's table."""
     np.savetxt(stem + ".csv", np.column_stack([shifts, p_mean]), delimiter=",",
                fmt=("%.2f", "%.4f", "%.4f"),
                header="shift_sigma,power_corrected,power_single", comments="")
@@ -564,6 +558,159 @@ def write_power_table(shifts, p_mean, scales, p_sd, knee, n_real, n_draws, n_tes
                  rf"width factor & $P$, $\alpha/{n_tests}$ & $P$, one bin \\" "\n\\hline\n"
                  f"{rows_sd}\n\\hline\n\\end{{tabular}}\n")
     print(f"wrote {stem}.csv, {stem}.tex")
+
+
+def build_paper_subpanels(records, n_draws, us_clpp, clpp_draws, us_cltt, tt_draws,
+                          blocks, n_chains, n_rep, seed, n_tests, outdir, alm_null=None):
+    """Write standalone single-panel PDFs for Figure 2 (P1 per-subpanel layout)."""
+    import matplotlib.patches as mpatches
+    from matplotlib.lines import Line2D
+
+    # 1. Top row: 4 abutting rank histograms spanning 7.00 in (1.0x natural scale)
+    # axes_w = 1.460 in in all four panels; height = 1.92 in
+    axes_w, h_top, bt_top, tp_top = 1.460, 1.92, 0.28, 0.08
+    bins_phi = records_bins(records, "phi_power")
+    u_phi = (np.asarray([r for b in bins_phi for r in records[("phi_power",) + b]], np.int64) + 0.5) / (n_draws + 1.0)
+    bins_alm = records_bins(records, "alm_power")
+    u_alm = (np.asarray([r for b in bins_alm for r in records[("alm_power",) + b]], np.int64) + 0.5) / (n_draws + 1.0)
+    alm_pools = None if alm_null is None else [(alm_null[b], len(records[("alm_power",) + b])) for b in bins_alm]
+
+    hist_specs = [
+        ("sbc_hist_cltt.pdf", "a", r"$C_\ell^{TT}$", ps.COL_CLTT, us_cltt, tt_draws, None, 0.50, 0.08, True),
+        ("sbc_hist_alm.pdf", "b", r"$a_{\ell m}$", ps.COL_ALM, u_alm, n_draws, alm_pools, 0.10, 0.08, False),
+        ("sbc_hist_phi.pdf", "c", r"$\phi_{LM}$", ps.COL_PHI, u_phi, n_draws, None, 0.10, 0.08, False),
+        ("sbc_hist_clpp.pdf", "d", r"$C_L^{\phi\phi}$", ps.COL_CLPP, us_clpp, clpp_draws, None, 0.10, 0.12, False),
+    ]
+    for fname, tag, title_lbl, col, u_vec, ndr, npools, lf, rt, show_y in hist_specs:
+        if u_vec is None:
+            continue
+        w_p = lf + axes_w + rt
+        fig = plt.figure(figsize=(w_p, h_top), layout="none")
+        ax = fig.add_axes([lf / w_p, bt_top / h_top, axes_w / w_p, (h_top - bt_top - tp_top) / h_top])
+        b68, b95 = uniform_band(u_vec.size, ndr, null_pools=npools)
+        edges = np.linspace(0, 1, N_HIST_BINS + 1)
+        ax.stairs(b95[1], edges, baseline=b95[0], fill=True, color=ps.COL_NULL, alpha=0.22, lw=0)
+        ax.stairs(b68[1], edges, baseline=b68[0], fill=True, color=ps.COL_NULL, alpha=0.40, lw=0)
+        ax.hist(u_vec, bins=N_HIST_BINS, range=(0, 1), histtype="step", color=col, lw=1.35, density=True)
+        ax.axhline(1.0, color="0.45", lw=0.8, ls="--", zorder=0)
+        ax.set_xlim(0.0, 1.0)
+        ax.set_ylim(0.0, 2.22)
+        ax.set_xticks([0.0, 0.25, 0.5, 0.75, 1.0])
+        ax.set_xticklabels(["0", "0.25", "0.5", "0.75", "1"])
+        if show_y:
+            ax.set_ylabel("Density", fontsize=9.5)
+            ax.set_yticks([0.0, 0.5, 1.0, 1.5, 2.0])
+        else:
+            ax.set_yticks([0.0, 0.5, 1.0, 1.5, 2.0])
+            ax.set_yticklabels([])
+        ps.panel_label(ax, f"({tag})", xy=(0.04, 0.94), fontsize=9.5)
+        ax.text(0.95, 0.94, title_lbl, transform=ax.transAxes, ha="right", va="top",
+                fontsize=9.0, color="0.15")
+        ps.save(fig, os.path.join(outdir, fname))
+
+    # Shared x-axis label strip for top row (7.00 x 0.22 in, centred over the 4 axes span)
+    total_w = 7.00
+    centre_frac = (0.50 + (7.00 - 0.12)) / 2.0 / total_w
+    fig_xl = plt.figure(figsize=(total_w, 0.22), layout="none")
+    fig_xl.text(centre_frac, 0.52, r"Normalised rank $u$", ha="center", va="center", fontsize=9.5)
+    ps.save(fig_xl, os.path.join(outdir, "sbc_hist_xlabel.pdf"))
+
+    # Shared legend strip (7.00 x 0.26 in)
+    fig_leg = plt.figure(figsize=(total_w, 0.26), layout="none")
+    handles = [
+        Line2D([0], [0], color=ps.COL_CLTT, lw=1.5, marker="o", ms=4.2, label=r"$C_\ell^{TT}$ (Block 1)"),
+        Line2D([0], [0], color=ps.COL_ALM, lw=1.5, marker="o", ms=4.2, label=r"$a_{\ell m}$ (Block 2)"),
+        Line2D([0], [0], color=ps.COL_PHI, lw=1.5, marker="o", ms=4.2, label=r"$\phi_{LM}$ (Block 3)"),
+        Line2D([0], [0], color=ps.COL_CLPP, lw=1.5, marker="o", ms=4.2, label=r"$C_L^{\phi\phi}$ (Block 4)"),
+        mpatches.Patch(facecolor=ps.COL_NULL, alpha=0.40, edgecolor="none", label="Uniform 68% / 95%"),
+        Line2D([0], [0], color="0.40", lw=0.95, ls="--", label=rf"Null bounds ($\alpha/{n_tests}$)"),
+    ]
+    fig_leg.legend(handles=handles, loc="center", ncol=6, frameon=False, fontsize=8.0,
+                   columnspacing=1.0, handlelength=1.5, handletextpad=0.4)
+    ps.save(fig_leg, os.path.join(outdir, "sbc_legend.pdf"))
+
+    # 2. Bottom row: 3 standalone panels (rank_mean_by_bin, rank_spread_by_bin, validation_power)
+    # Total width = 2.36 + 2.32 + 2.32 = 7.00 in, height = 2.24 in (1.0x natural scale!)
+    h_bot, bt_bot, tp_bot = 2.24, 0.44, 0.08
+    n_blk = len(blocks)
+    width = 0.72 / max(n_blk, 1)
+
+    for idx_m, (fname, tag, ylab, ref, is_mean) in enumerate((
+        ("rank_mean_by_bin.pdf", "e", r"Rank mean $\bar u$ per band", 0.5, True),
+        ("rank_spread_by_bin.pdf", "f", r"Rank spread $\mathrm{sd}_u$ per band", 1.0 / np.sqrt(12.0), False),
+    )):
+        w_p = 2.36 if idx_m == 0 else 2.32
+        lf = 0.56 if idx_m == 0 else 0.54
+        rt = 0.08
+        fig = plt.figure(figsize=(w_p, h_bot), layout="none")
+        ax = fig.add_axes([lf / w_p, bt_bot / h_bot, (w_p - lf - rt) / w_p, (h_bot - bt_bot - tp_bot) / h_bot])
+        ax.axhline(ref, color="0.50", lw=0.8, ls=":", zorder=0)
+        # Draw clean horizontal dashed Bonferroni bounds across the full band axis (no grey bars!)
+        (m_lo0, m_hi0), (s_lo0, s_hi0) = bin_null_interval(n_chains, n_draws, None, alpha=0.05 / n_tests)
+        b_lo, b_hi = (m_lo0, m_hi0) if is_mean else (s_lo0, s_hi0)
+        ax.axhline(b_lo, color="0.40", lw=0.9, ls="--", zorder=1)
+        ax.axhline(b_hi, color="0.40", lw=0.9, ls="--", zorder=1)
+        vals_seen = [b_lo, b_hi]
+        for k, (_label, color, per_bin, pools) in enumerate(blocks):
+            bins = sorted(b for b in per_bin if len(per_bin[b]) > 0)
+            nt = 2 * len(bins)
+            for b in bins:
+                x = [lo for lo, _ in ELL_BINS].index(b[0]) + (k - (n_blk - 1) / 2) * width
+                r = np.asarray(per_bin[b])
+                u = (r + 0.5) / (n_draws + 1.0)
+                p_mean, p_sd = mean_sd_p(r, n_draws, null_u=pools.get(b))
+                val = float(u.mean()) if is_mean else float(u.std())
+                pv = p_mean if is_mean else p_sd
+                vals_seen.append(val)
+                failed = min(1.0, nt * pv) < 0.05
+                ax.plot(x, val, "o", ms=4.3, color=color, mew=1.0,
+                        mfc="white" if failed else color, zorder=4)
+        ax.set_xticks(range(len(ELL_BINS)))
+        ax.set_xticklabels([f"[{lo},{hi})" for lo, hi in ELL_BINS], fontsize=8.0)
+        ax.xaxis.set_minor_locator(plt.NullLocator())
+        ax.set_xlim(-0.5, len(ELL_BINS) - 0.5)
+        vmin, vmax = min(vals_seen), max(vals_seen)
+        span = vmax - vmin
+        ax.set_ylim(vmin - 0.14 * span, vmax + 0.22 * span)
+        ax.set_xlabel(r"Multipole band $\ell$ or $L$", fontsize=9.5)
+        ax.set_ylabel(ylab, fontsize=9.5)
+        ps.panel_label(ax, f"({tag})", xy=(0.04, 0.95), fontsize=9.5)
+        ps.save(fig, os.path.join(outdir, fname))
+
+    # Panel (g): validation_power.pdf (2.32 x 2.24 in)
+    rng = np.random.default_rng(seed)
+    alpha, alpha_c = 0.05, 0.05 / n_tests
+    n_null = 10 * n_rep
+    null = np.array([sbc_ranks(n_chains, n_draws, rng) for _ in range(n_null)])
+    m_lim = {a: _two_sided_limits(null.mean(axis=1), a) for a in (alpha, alpha_c)}
+
+    def _pwr(stat, lim):
+        return float(np.mean((stat < lim[0]) | (stat > lim[1])))
+
+    shifts = np.array([0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.7, 1.0])
+    p_mean = np.empty((shifts.size, 2))
+    for i, b in enumerate(shifts):
+        means = np.array([sbc_ranks(n_chains, n_draws, rng, mean_shift=b).mean()
+                          for _ in range(n_rep)])
+        p_mean[i] = _pwr(means, m_lim[alpha_c]), _pwr(means, m_lim[alpha])
+    knee = float(np.interp(0.5, p_mean[:, 0], shifts))
+
+    w_p, lf, rt = 2.32, 0.52, 0.08
+    fig = plt.figure(figsize=(w_p, h_bot), layout="none")
+    ax = fig.add_axes([lf / w_p, bt_bot / h_bot, (w_p - lf - rt) / w_p, (h_bot - bt_bot - tp_bot) / h_bot])
+    ax.plot(shifts, p_mean[:, 0], "o-", color=ps.COL_AWARE, ms=3.5, lw=1.3,
+            label=rf"$\alpha/{n_tests}$ ($p_{{\rm bin}}$)")
+    ax.plot(shifts, p_mean[:, 1], "o:", color=ps.COL_AWARE, ms=3.0, lw=1.1, alpha=0.65,
+            label=r"Single band ($\alpha=0.05$)")
+    ax.axhline(0.5, color="0.50", lw=0.8, ls=":", zorder=0)
+    ax.axvline(knee, color="0.50", lw=0.8, ls=":", zorder=0)
+    ax.set_xlabel(r"Injected mean shift $[\sigma]$", fontsize=9.5)
+    ax.set_ylabel("Detection power", fontsize=9.5)
+    ax.set_xlim(-0.04, 1.04)
+    ax.set_ylim(-0.04, 1.08)
+    ax.legend(loc="lower right", fontsize=7.5, handlelength=1.45, handletextpad=0.35)
+    ps.panel_label(ax, "(g)", xy=(0.04, 0.95), fontsize=9.5)
+    ps.save(fig, os.path.join(outdir, "validation_power.pdf"))
 
 
 def main():
@@ -586,8 +733,11 @@ def main():
               "that file is absent."))
     ap.add_argument(
         "--outdir",
-        # paper renumbered 2026-10-26 (was figure1)
-        default="/cosma/apps/durham/dc-hick2/papers/7_DiffCMB/plots/figure3")
+        # paper renumbered: schematic removed -> sbc is figure2
+        default="/cosma/apps/durham/dc-hick2/papers/7_DiffCMB/plots/figure2")
+    ap.add_argument(
+        "--paper_panels_only", action="store_true",
+        help="Write standalone per-subpanel PDFs only (no composite PDFs or CSV/TeX tables).")
     args = ap.parse_args()
 
     os.makedirs(args.outdir, exist_ok=True)
@@ -611,24 +761,10 @@ def main():
                   "the flat C_l prior -- run null_alm_power_rank_flat_prior.py.")
         else:
             print(f"  a_lm row read against the {args.alm_null} exact-sampler null")
-    plot_rank_histograms(records, n_draws,
-                         os.path.join(args.outdir, "rank_histograms.pdf"),
-                         alm_null=alm_null)
 
     us, clpp_draws, nu = collect_clpp_ranks(files, args.thin)
-    if us is None:
-        print("  ! Block 4 OFF or improper prior in this ensemble -- the strict "
-              "C_L^phiphi rank is NOT a valid SBC statistic here, so panel (b) "
-              "is skipped rather than drawn misleadingly.")
-    else:
-        plot_clpp_sbc(us, clpp_draws, nu, len(files),
-                      os.path.join(args.outdir, "clpp_sbc.pdf"))
-
-    if strict:
-        us_tt, tt_draws, nu_tt = collect_cltt_ranks(files, args.thin)
-        plot_clpp_sbc(us_tt, tt_draws, nu_tt, len(files),
-                      os.path.join(args.outdir, "cltt_sbc.pdf"), tag="cltt",
-                      label=r"$C_\ell^{TT}$ (strict SBC)", color=ps.COL_CLTT)
+    us_tt, tt_draws, nu_tt = (collect_cltt_ranks(files, args.thin) if strict
+                              else (None, None, np.nan))
 
     def split_bins(us_blk, n_dr):
         """Bins-outermost u vector -> {(lo, hi): integer ranks}."""
@@ -649,13 +785,38 @@ def main():
                     for (_t, lo, hi) in records if _t == "phi_power"}, {}))
     if us is not None:
         blocks.append((r"$C_L^{\phi\phi}$", ps.COL_CLPP, split_bins(us, clpp_draws), {}))
+
+    n_tests = 2 * len([b for b in ELL_BINS if b[0] < min(b[1], lmax_ens)])
+
+    if args.paper_panels_only:
+        build_paper_subpanels(records, n_draws, us, clpp_draws, us_tt, tt_draws,
+                              blocks, len(files), args.n_rep, args.seed, n_tests,
+                              args.outdir, alm_null=alm_null)
+        return
+
+    plot_rank_histograms(records, n_draws,
+                         os.path.join(args.outdir, "rank_histograms.pdf"),
+                         alm_null=alm_null)
+
+    if us is None:
+        print("  ! Block 4 OFF or improper prior in this ensemble -- the strict "
+              "C_L^phiphi rank is NOT a valid SBC statistic here, so panel (b) "
+              "is skipped rather than drawn misleadingly.")
+    else:
+        plot_clpp_sbc(us, clpp_draws, nu, len(files),
+                      os.path.join(args.outdir, "clpp_sbc.pdf"))
+
+    if strict:
+        plot_clpp_sbc(us_tt, tt_draws, nu_tt, len(files),
+                      os.path.join(args.outdir, "cltt_sbc.pdf"), tag="cltt",
+                      label=r"$C_\ell^{TT}$ (strict SBC)", color=ps.COL_CLTT)
+
     if len({n_draws, clpp_draws} - {None}) == 1 and (not strict or tt_draws == n_draws):
         plot_rank_moments(blocks, n_draws,
                           os.path.join(args.outdir, "rank_moments_by_bin.pdf"))
     else:
         print("  ! blocks have different draw counts; rank_moments_by_bin.pdf skipped")
 
-    n_tests = 2 * len([b for b in ELL_BINS if b[0] < min(b[1], lmax_ens)])
     plot_power_curve(len(files), n_draws, args.n_rep, args.seed,
                      os.path.join(args.outdir, "validation_power.pdf"), n_tests=n_tests)
 

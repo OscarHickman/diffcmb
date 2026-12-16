@@ -84,12 +84,13 @@ def apply() -> None:
         "mathtext.fontset": _J["math"],
         "axes.unicode_minus": False,      # cmr10 has no U+2212 glyph
         "axes.formatter.use_mathtext": True,
-        "font.size": 8,
-        "axes.titlesize": 8,
-        "axes.labelsize": 8,
-        "xtick.labelsize": 7,
-        "ytick.labelsize": 7,
-        "legend.fontsize": 7,
+        "axes.grid": False,
+        "font.size": 9.0,
+        "axes.titlesize": 9.2,
+        "axes.labelsize": 9.5,
+        "xtick.labelsize": 8.5,
+        "ytick.labelsize": 8.5,
+        "legend.fontsize": 8.0,
         "figure.dpi": 200,
         "savefig.dpi": 200,
         # Constrained layout + standard bbox: the saved PDF is exactly the
@@ -99,7 +100,7 @@ def apply() -> None:
         "figure.constrained_layout.h_pad": 0.02,
         "figure.constrained_layout.w_pad": 0.02,
         "savefig.bbox": "standard",
-        "axes.linewidth": 0.7,
+        "axes.linewidth": 0.85,
         "grid.linewidth": 0.5,
         "lines.linewidth": 1.3,
         "patch.linewidth": 0.6,
@@ -107,8 +108,16 @@ def apply() -> None:
         "ytick.direction": "in",
         "xtick.top": True,
         "ytick.right": True,
-        "xtick.major.width": 0.7,
-        "ytick.major.width": 0.7,
+        "xtick.minor.visible": True,
+        "ytick.minor.visible": True,
+        "xtick.major.size": 3.5,
+        "ytick.major.size": 3.5,
+        "xtick.minor.size": 2.0,
+        "ytick.minor.size": 2.0,
+        "xtick.major.width": 0.8,
+        "ytick.major.width": 0.8,
+        "xtick.minor.width": 0.55,
+        "ytick.minor.width": 0.55,
         "legend.frameon": False,
         "legend.handlelength": 1.6,
         "axes.axisbelow": True,
@@ -133,10 +142,49 @@ def stat_box(ax, text: str, loc: str = "upper left", xy=None, **kw) -> None:
             linespacing=1.35, **kw)
 
 
-def panel_label(ax, text: str, xy=(0.02, 0.97), **kw) -> None:
-    """Subpanel letter such as '(a)' placed quietly inside the upper-left corner."""
-    ax.text(xy[0], xy[1], text, transform=ax.transAxes, ha="left", va="top",
-            fontsize=kw.pop("fontsize", 8), color=kw.pop("color", "0.10"), **kw)
+def panel_label(ax, text: str, xy=(0.04, 0.95), **kw) -> None:
+    """Bold subpanel letter such as '(a)' placed cleanly inside the upper-left corner."""
+    clean = text.strip()
+    if clean.startswith("(") and clean.endswith(")") and len(clean) == 3:
+        disp = rf"$\mathbf{{({clean[1]})}}$"
+    else:
+        disp = clean
+    ax.text(xy[0], xy[1], disp, transform=ax.transAxes,
+            ha=kw.pop("ha", "left"), va=kw.pop("va", "top"),
+            fontsize=kw.pop("fontsize", 9.5), color=kw.pop("color", "0.05"),
+            zorder=kw.pop("zorder", 20), **kw)
+
+
+def fixed_1col_panel(scale_for_3col: bool = False,
+                     left: float | None = None, bottom: float | None = None,
+                     right: float = 0.04, top: float = 0.05):
+    """Create a FIG_1COL figure with an explicit axes rectangle so sibling panels align.
+
+    When `scale_for_3col=True`, the panel will be placed at ~0.333\\textwidth
+    (scale ~0.675), so margins and axis/tick font sizes are pre-scaled by ~1.42x
+    to render at ~9.2 pt labels and ~8.2 pt ticks in the compiled two-column page.
+    """
+    fig = plt.figure(figsize=FIG_1COL, layout="none")
+    w, h = FIG_1COL
+    if scale_for_3col:
+        lf = 0.68 if left is None else left
+        bt = 0.52 if bottom is None else bottom
+        rt = 0.08 if right == 0.04 else right
+        tp = 0.09 if top == 0.05 else top
+    else:
+        lf = 0.54 if left is None else left
+        bt = 0.42 if bottom is None else bottom
+        rt = right
+        tp = top
+    ax = fig.add_axes([lf / w, bt / h, (w - lf - rt) / w, (h - bt - tp) / h])
+    if scale_for_3col:
+        ax.xaxis.label.set_size(13.0)
+        ax.yaxis.label.set_size(13.0)
+        ax.tick_params(axis="both", which="major", labelsize=11.5, length=4.5, width=1.0)
+        ax.tick_params(axis="both", which="minor", length=2.5, width=0.7)
+        for sp in ax.spines.values():
+            sp.set_linewidth(1.1)
+    return fig, ax
 
 
 def save(fig, path: str) -> None:

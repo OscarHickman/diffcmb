@@ -223,21 +223,8 @@ def load_validated_qe(validation_npz, lmax, nside, noisesig, chain=None):
 
 
 def plot_curves(L, sigma_post, nl_qe, cl_pp, outpath, l_eq=UNRELIABLE_L_MAX):
-    """Everything normalised to the PRIOR width, sqrt(C_L^phiphi).
-
-    Normalising is what makes the panel readable and the comparison fair. In
-    absolute units all three curves fall by orders of magnitude across L and
-    the differences that matter are invisible; against the prior, the y axis
-    becomes "what fraction of the prior uncertainty survives", and 1.0 is the
-    meaningful reference -- a method that learned nothing about phi.
-
-    The QE cannot be compared to the posterior raw, because the posterior
-    carries a prior and the QE does not. The like-for-like curve is the QE
-    COMBINED with the same prior, 1/sigma^2 = 1/C_L + 1/N_L, which is the
-    tightest a QE user could honestly report. Raw sqrt(N_L)/sqrt(C_L) is drawn
-    too, to show how little the QE alone constrains phi at this configuration.
-    """
-    fig, ax = plt.subplots(figsize=ps.FIG_1COL)
+    """Everything normalised to the PRIOR width, sqrt(C_L^phiphi)."""
+    fig, ax = ps.fixed_1col_panel(scale_for_3col=False, left=0.58, bottom=0.44, right=0.07, top=0.07)
     good = (L >= l_eq) & (cl_pp > 0) & np.isfinite(nl_qe)
     low = (L >= 2) & (L < l_eq) & (cl_pp > 0) & np.isfinite(nl_qe)
 
@@ -245,44 +232,32 @@ def plot_curves(L, sigma_post, nl_qe, cl_pp, outpath, l_eq=UNRELIABLE_L_MAX):
     comb = np.sqrt(1.0 / (1.0 / np.where(cl_pp > 0, cl_pp, np.nan)
                           + 1.0 / np.where(nl_qe > 0, nl_qe, np.nan)))
 
-    ax.axhline(1.0, color=ps.COL_NULL, lw=1.0, ls="-", zorder=0)
-    ax.plot(L[good], (comb / prior)[good], "--", color=ps.COL_QE,
-            label=r"QE $\oplus$ prior")
-    ax.plot(L[good], (sigma_post / prior)[good], "-", color=ps.COL_AWARE,
-            label="joint posterior")
-    ax.plot(L[low], (sigma_post / prior)[low], ":", color=ps.COL_AWARE,
-            alpha=0.5)
-    ax.plot(L[low], (comb / prior)[low], ":", color=ps.COL_QE, alpha=0.5)
-    ax.axvspan(2, l_eq, color=ps.COL_NULL, alpha=0.30, lw=0)
-    ax.set_xlabel(r"multipole $L$")
-    ax.set_ylabel(r"width / prior width $\sqrt{C_L^{\phi\phi}}$")
-    ax.legend(loc="lower right")
+    ax.axhline(1.0, color="0.45", lw=0.85, ls="--", zorder=0)
+    ax.axvline(l_eq, color="0.45", lw=0.9, ls=":", zorder=0)
+    ax.plot(L[good], (comb / prior)[good], "--", color=ps.COL_QE, lw=1.3,
+            label=r"$\mathrm{QE}\oplus\mathrm{prior}$")
+    ax.plot(L[good], (sigma_post / prior)[good], "-", color=ps.COL_AWARE, lw=1.35,
+            label="Joint posterior")
+    ax.plot(L[low], (sigma_post / prior)[low], ":", color=ps.COL_AWARE, lw=1.2, alpha=0.6)
+    ax.plot(L[low], (comb / prior)[low], ":", color=ps.COL_QE, lw=1.2, alpha=0.6)
+    ax.set_xlim(0, L[-1] + 2)
+    ax.set_ylim(0.38, 1.12)
+    ax.set_xlabel(r"Multipole $L$")
+    ax.set_ylabel(r"Width / prior width $\sqrt{C_L^{\phi\phi}}$")
+    ax.legend(loc="lower right", fontsize=8.0)
+    ps.panel_label(ax, "(a)", xy=(0.04, 0.95), fontsize=9.5)
     ps.save(fig, outpath)
 
 
 def plot_ratio(L, sigma_post, nl_qe, cl_pp, per_chain_var, outpath, l_eq=UNRELIABLE_L_MAX,
                scatter_npz=None):
-    """Joint posterior width divided by the QE-plus-prior width, BINNED.
-
-    Below 1 means the joint sampler extracts more about phi than the quadratic
-    estimator does, at the same prior -- the figure's claim. Above 1 at high L
-    is expected and is not a failure: Block 4 marginalises over an UNKNOWN
-    C_L^phiphi, so where the data say nothing the posterior is slightly wider
-    than a fixed-prior calculation. That extra width is honesty about the
-    spectrum, not lost information.
-
-    Binned with an error bar, because the per-L estimate from 24 chains x ~60
-    draws scatters by several percent and an unbinned curve invites the reader
-    to over-read individual multipoles. The error bar is the standard error
-    ACROSS CHAINS (chains are the independent unit here, not sweeps -- the same
-    reasoning plot_joint_cl_clpp_posterior.py applies to its bootstrap), so it
-    covers realization scatter rather than just within-chain Monte Carlo noise.
-    """
+    """Joint posterior width divided by the QE-plus-prior width, BINNED."""
     comb = np.sqrt(1.0 / (1.0 / np.where(cl_pp > 0, cl_pp, np.nan)
                           + 1.0 / np.where(nl_qe > 0, nl_qe, np.nan)))
 
-    fig, ax = plt.subplots(figsize=ps.FIG_1COL)
-    ax.axhline(1.0, color=ps.COL_TRUTH, lw=0.8, ls="--")
+    fig, ax = ps.fixed_1col_panel(scale_for_3col=False, left=0.58, bottom=0.44, right=0.07, top=0.07)
+    ax.axhline(1.0, color="0.45", lw=0.85, ls="--", zorder=0)
+    ax.axvline(l_eq, color="0.45", lw=0.9, ls=":", zorder=0)
 
     centres, vals, errs = [], [], []
     for lo, hi in L_BINS:
@@ -290,7 +265,6 @@ def plot_ratio(L, sigma_post, nl_qe, cl_pp, per_chain_var, outpath, l_eq=UNRELIA
                & (nl_qe > 0) & np.isfinite(nl_qe))
         if np.sum(sel) < MIN_BIN_MULTIPOLES:
             continue
-        # Per chain: bin-averaged posterior variance -> width -> ratio.
         r_chain = np.array([np.sqrt(pc[sel].mean()) / comb[sel].mean()
                             for pc in per_chain_var])
         centres.append(0.5 * (max(lo, l_eq) + hi))
@@ -298,8 +272,8 @@ def plot_ratio(L, sigma_post, nl_qe, cl_pp, per_chain_var, outpath, l_eq=UNRELIA
         errs.append(r_chain.std(ddof=1) / np.sqrt(r_chain.size))
 
     ax.errorbar(centres, vals, yerr=errs, fmt="o-", color=ps.COL_AWARE,
-                ms=3.4, capsize=2, lw=1.2,
-                elinewidth=0.8, capthick=0.8, label="posterior width")
+                ms=4.0, capsize=2.2, lw=1.3,
+                elinewidth=0.9, capthick=0.9, label="Posterior width")
     if scatter_npz is not None and os.path.exists(scatter_npz):
         sc = np.load(scatter_npz)
         if "flat_scatter_ratio_L" in sc.files:
@@ -311,16 +285,14 @@ def plot_ratio(L, sigma_post, nl_qe, cl_pp, per_chain_var, outpath, l_eq=UNRELIA
                     s_c.append(0.5 * (max(lo, l_eq) + hi))
                     s_v.append(float(np.sqrt(np.mean(rl[sel] ** 2))))
             if s_v:
-                ax.plot(s_c, s_v, "s--", color=ps.COL_QE, ms=3.2, lw=1.0,
-                        label="rms($\\langle\\phi\\rangle-\\phi_{\\rm true}$)")
-                ax.legend(loc="upper left", fontsize=6.5)
-    ax.axvspan(2, l_eq, color=ps.COL_NULL, alpha=0.30, lw=0)
+                ax.plot(s_c, s_v, "s--", color=ps.COL_QE, ms=3.8, lw=1.15,
+                        label=r"$\mathrm{rms}(\langle\phi\rangle-\phi_{\rm true})$")
+                ax.legend(loc="lower right", fontsize=7.8)
     ax.set_xlim(0, L[-1] + 2)
-    ax.set_xlabel(r"multipole $L$")
-    ax.set_ylabel("joint posterior / (QE " r"$\oplus$" " prior)")
-    if vals:
-        ps.stat_box(ax, rf"$L\sim{centres[0]:.0f}$: ${vals[0]:.3f}\pm{errs[0]:.3f}$",
-                    loc="lower right")      # upper left sits on the dashed 1.0 line
+    ax.set_ylim(0.57, 1.07)
+    ax.set_xlabel(r"Multipole $L$")
+    ax.set_ylabel(r"Joint posterior / ($\mathrm{QE}\oplus\mathrm{prior}$)")
+    ps.panel_label(ax, "(b)", xy=(0.04, 0.95), fontsize=9.5)
     ps.save(fig, outpath)
     for c, v, e in zip(centres, vals, errs):
         print(f"    L~{c:5.1f}   ratio {v:.3f} +/- {e:.3f}")
@@ -346,8 +318,8 @@ def main():
                     help="Optional phi_bin_checks.npz to overlay empirical truth-scatter ratio.")
     ap.add_argument(
         "--outdir",
-        # paper renumbered 2026-10-26 (was figure3)
-        default="/cosma/apps/durham/dc-hick2/papers/7_DiffCMB/plots/figure5")
+        # paper renumbered: schematic removed -> phiwidth is figure4
+        default="/cosma/apps/durham/dc-hick2/papers/7_DiffCMB/plots/figure4")
     args = ap.parse_args()
 
     os.makedirs(args.outdir, exist_ok=True)

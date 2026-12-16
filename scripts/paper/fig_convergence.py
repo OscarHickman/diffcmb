@@ -128,7 +128,7 @@ def plot_multichain_rhat(strict_npz: str, flat_npz: str, outpath: str) -> None:
     ps.apply()
     ds = np.load(strict_npz)
     df = np.load(flat_npz)
-    fig, ax = plt.subplots(figsize=ps.FIG_1COL)
+    fig, ax = ps.fixed_1col_panel(scale_for_3col=False, left=0.58, bottom=0.54, right=0.07, top=0.07)
     block_specs = (
         ("rhat_cltt", 1, r"$C_\ell^{TT}$", -0.24),
         ("rhat_alm_power", 2, r"$a_{\ell m}$ power", -0.08),
@@ -153,21 +153,22 @@ def plot_multichain_rhat(strict_npz: str, flat_npz: str, outpath: str) -> None:
                 col = COL_BLOCK[blk]
                 mfc = col if mfc_mode == "fill" else "white"
                 lbl = lab if (ens_tag == "S" and r == skies_s[0]) else None
-                ax.plot(pos + dx, val, marker, ms=3.4, color=col, mfc=mfc, mew=0.8, label=lbl)
+                ax.plot(pos + dx, val, marker, ms=3.8, color=col, mfc=mfc, mew=0.85, label=lbl)
             pos += 1
         if ens_tag == "S":
-            ax.axvline(pos - 0.5, color="0.80", lw=0.7, ls=":")
-    ax.axhline(RHAT_TARGET, color="0.35", ls="--", lw=0.8)
+            ax.axvline(pos - 0.5, color="0.55", lw=0.8, ls=":")
+    ax.axhline(RHAT_TARGET, color="0.35", ls="--", lw=0.85)
     ax.axhline(1.0, color=ps.COL_NULL, lw=0.7)
     ax.set_xticks(xs)
-    ax.set_xticklabels(ticks, rotation=90, fontsize=5.8)
+    ax.set_xticklabels(ticks, rotation=90, fontsize=7.2)
+    ax.xaxis.set_minor_locator(plt.NullLocator())
     ax.set_xlim(-0.6, pos - 0.4)
-    ax.set_ylim(0.98, 1.12 * ymax)
-    ax.set_xlabel("4-chain sky (filled: strict S, open: flat F)")
-    ax.set_ylabel(r"max 4-chain split-$\hat R$")
-    ax.legend(loc="upper left", ncol=2, fontsize=6.1, columnspacing=0.6, handletextpad=0.25)
-    ps.stat_box(ax, "0/16 skies $\\leq 1.01$\nhealthy max 1.05 to 1.22", loc="upper left",
-                xy=(0.13, 0.74), fontsize=6.3)
+    ax.set_ylim(0.97, 1.15 * ymax)
+    ax.set_xlabel("Dispersed 4-chain sky (filled: strict, open: flat)")
+    ax.set_ylabel(r"Max 4-chain split-$\hat R$")
+    ax.legend(loc="upper left", bbox_to_anchor=(0.11, 0.99), ncol=2, fontsize=7.0,
+              columnspacing=0.38, handletextpad=0.20)
+    ps.panel_label(ax, "(d)", xy=(0.03, 0.95), fontsize=9.5)
     ps.save(fig, outpath)
 
 
@@ -220,63 +221,59 @@ def main():
     ess = {k: np.array(v) for k, v in ess.items()}
 
     # (a) centred log-posterior traces -----------------------------------
-    # All 24 overplotted is an unreadable block; show the ensemble's per-sweep
-    # 2.5-97.5% envelope in grey and three individual chains on top of it.
-    fig, ax = plt.subplots(figsize=ps.FIG_1COL)
+    fig, ax = ps.fixed_1col_panel(scale_for_3col=False, left=0.58, bottom=0.46, right=0.07, top=0.07)
     sw = np.arange(n_burn, n_burn + n_sw)
     centred = np.array([c["logp"] - c["logp"].mean() for c in chains])
     lo, hi = np.percentile(centred, [2.5, 97.5], axis=0)
-    ax.fill_between(sw, lo, hi, color=ps.COL_NULL, alpha=0.6, lw=0,
-                    label=f"{n_ch} chains, 95% range")
+    ax.fill_between(sw, lo, hi, color=ps.COL_NULL, alpha=0.55, lw=0,
+                    label=f"{n_ch} chains, 95% envelope")
     for i, col in zip((0, n_ch // 2, n_ch - 1), ("#0072B2", "#56B4E9", "#003C5E")):
         ax.plot(sw, centred[i], lw=0.45, color=col)
     ax.axhline(0.0, color="0.3", lw=0.6)
     ax.set_xlim(sw[0], sw[-1])
     lim = 1.25 * max(np.abs(lo).max(), np.abs(hi).max())
-    ax.set_ylim(-lim, 1.35 * lim)
+    ax.set_ylim(-lim, 1.38 * lim)
     ax.set_xlabel("Gibbs sweep")
     ax.set_ylabel(r"$\log\mathcal{P}-\langle\log\mathcal{P}\rangle_{\rm chain}$")
-    ax.legend(loc="upper left")
+    ax.legend(loc="upper right", fontsize=7.6)
+    ps.panel_label(ax, "(a)", xy=(0.03, 0.95), fontsize=9.5)
     ps.save(fig, os.path.join(a.outdir, "convergence_trace_logp.pdf"))
 
     # (b) rank-normalised split-R-hat -------------------------------------
-    fig, ax = plt.subplots(figsize=ps.FIG_1COL)
+    fig, ax = ps.fixed_1col_panel(scale_for_3col=False, left=0.58, bottom=0.46, right=0.07, top=0.07)
     for blk, lab in ((1, r"$C_\ell^{TT}$"), (2, r"$a_{\ell m}$"), (3, r"$\phi_{LM}$"),
                      (4, r"$C_L^{\phi\phi}$")):
         lo, med, hi = np.percentile(rhat[blk], [16, 50, 84], axis=0)
         ax.fill_between(ells, lo, hi, color=COL_BLOCK[blk], alpha=0.22, lw=0)
-        ax.plot(ells, med, color=COL_BLOCK[blk], lw=1.1, label=lab)
-    ax.axhline(RHAT_TARGET, color="0.35", ls="--", lw=0.8)
+        ax.plot(ells, med, color=COL_BLOCK[blk], lw=1.2, label=lab)
+    ax.axhline(RHAT_TARGET, color="0.35", ls="--", lw=0.85)
     ax.axhline(1.0, color=ps.COL_NULL, lw=0.7)
-    ax.set_xlabel(r"multipole $\ell$ or $L$")
-    ax.set_ylabel(r"rank-normalised split-$\hat R$")
+    ax.set_xlabel(r"Multipole $\ell$ or $L$")
+    ax.set_ylabel(r"Rank-normalised split-$\hat R$")
     ax.set_xlim(2, lmax - 1)
     rmax = max(float(np.max(v)) for v in rhat.values())
-    ax.set_ylim(0.99, max(1.21, 1.03 * rmax))
-    ax.legend(loc="upper right", ncol=2, columnspacing=0.8, handlelength=1.2)
+    ax.set_ylim(0.99, max(1.22, 1.05 * rmax))
+    ax.legend(loc="upper right", ncol=2, fontsize=7.6, columnspacing=0.8, handlelength=1.25)
     frac = {k: float(np.mean(rhat[k] > RHAT_TARGET)) for k in rhat}
-    ps.stat_box(ax, rf"$\hat R>{RHAT_TARGET}$, Blocks 1/2/3/4:" "\n"
-                + " / ".join(f"{100 * frac[k]:.0f}%" for k in (1, 2, 3, 4)),
-                xy=(0.30, 0.78), loc="upper left")   # clear of the low-L phi band
+    ps.panel_label(ax, "(b)", xy=(0.03, 0.95), fontsize=9.5)
     ps.save(fig, os.path.join(a.outdir, "convergence_rhat.pdf"))
 
     # (c) bulk ESS per multipole, all four blocks --------------------------
-    fig, ax = plt.subplots(figsize=ps.FIG_1COL)
+    fig, ax = ps.fixed_1col_panel(scale_for_3col=False, left=0.58, bottom=0.46, right=0.07, top=0.07)
     labels = {1: r"$C_\ell^{TT}$", 2: r"$a_{\ell m}$", 3: r"$\phi_{LM}$",
               4: r"$C_L^{\phi\phi}$"}
     for blk in (1, 2, 3, 4):
         lo, med, hi = np.percentile(ess[blk], [16, 50, 84], axis=0)
         ax.fill_between(ells, lo, hi, color=COL_BLOCK[blk], alpha=0.18, lw=0)
-        ax.plot(ells, med, color=COL_BLOCK[blk], lw=1.1, label=labels[blk])
-    ax.axhline(draws, color="0.35", ls="--", lw=0.8, label=f"{draws} rank draws")
+        ax.plot(ells, med, color=COL_BLOCK[blk], lw=1.2, label=labels[blk])
+    ax.axhline(draws, color="0.35", ls="--", lw=0.85, label=f"{draws} rank draws")
     ax.set_yscale("log")
     ax.set_xlim(2, lmax - 1)
-    ax.set_ylim(4, 4000)
-    ax.set_xlabel(r"multipole $\ell$ or $L$")
-    ax.set_ylabel(f"bulk ESS per chain (of {n_sw})")
-    # Lower right is the one empty corner: every curve crosses the draws line
-    # mid-panel, and C_l^TT sits near the top at low l.
-    ax.legend(loc="lower right", ncol=3, columnspacing=0.8, handlelength=1.2)
+    ax.set_ylim(3.5, 9500)
+    ax.set_xlabel(r"Multipole $\ell$ or $L$")
+    ax.set_ylabel(f"Bulk ESS per chain (of {n_sw})")
+    ax.legend(loc="lower right", ncol=3, fontsize=7.3, columnspacing=0.7, handlelength=1.2)
+    ps.panel_label(ax, "(c)", xy=(0.03, 0.95), fontsize=9.5)
     ps.save(fig, os.path.join(a.outdir, "convergence_autocorr_ess.pdf"))
 
     print("\nCAPTION FACTS (do not draw these into the panels):")

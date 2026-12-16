@@ -50,8 +50,8 @@ from diffcmb.alm_utils import packed_length  # noqa: E402
 from diffcmb.lensing import _alm_packed_to_hp  # noqa: E402
 
 DEFAULT_CHAIN = "results/analysis/ens_exact_l64_A3000_n30/chain_r000.npz"
-# paper renumbered 2026-10-26 (was figure_maps)
-DEFAULT_OUT = "/cosma/apps/durham/dc-hick2/papers/7_DiffCMB/plots/figure2"
+# paper renumbered: schematic removed -> maps is figure1
+DEFAULT_OUT = "/cosma/apps/durham/dc-hick2/papers/7_DiffCMB/plots/figure1"
 PHI_SCALE = 1e4          # display phi x 1e4
 XSIZE = 1200             # Mollweide raster width (pixels) before placement
 
@@ -68,20 +68,21 @@ def mollweide(m: np.ndarray) -> np.ma.MaskedArray:
     return np.ma.masked_invalid(np.where(img == hp.UNSEEN, np.nan, img))
 
 
-def panel(img, path, cmap, lim, label, stat=None, symmetric=True):
+def panel(img, path, cmap, lim, label, tag=None, symmetric=True):
     fig, ax = plt.subplots(figsize=paper_style.FIG_MAP)
     vmin = -lim if symmetric else 0.0
     im = ax.imshow(img, origin="lower", cmap=cmap, vmin=vmin, vmax=lim,
                    interpolation="nearest", rasterized=True)
     ax.set_axis_off()
-    cb = fig.colorbar(im, ax=ax, orientation="horizontal", fraction=0.06,
-                      pad=0.03, shrink=0.70, aspect=28)
+    if tag:
+        paper_style.panel_label(ax, f"({tag})", xy=(0.01, 1.02), fontsize=9.2)
+    cb = fig.colorbar(im, ax=ax, orientation="horizontal", fraction=0.065,
+                      pad=0.03, shrink=0.76, aspect=26)
     cb.set_ticks(np.linspace(vmin, lim, 5))
-    cb.ax.tick_params(labelsize=6.5, length=2, width=0.5, direction="out")
-    cb.outline.set_linewidth(0.5)
-    cb.set_label(label, fontsize=7, labelpad=1.5)
-    if stat:
-        paper_style.stat_box(ax, stat, loc="upper right", xy=(1.0, 1.0))
+    cb.ax.xaxis.set_minor_locator(plt.NullLocator())
+    cb.ax.tick_params(labelsize=7.6, length=2.2, width=0.6, direction="out")
+    cb.outline.set_linewidth(0.6)
+    cb.set_label(label, fontsize=8.3, labelpad=2.0)
     paper_style.save(fig, path)
 
 
@@ -158,20 +159,17 @@ def main():
     phi_lim = nice_lim(phi_true)
     stem = lambda n: os.path.join(a.outdir, n)  # noqa: E731
     panel(mollweide(T_unl), stem("map_true_unlensed.pdf"), "RdBu_r", t_lim,
-          r"unlensed $T$ [$\mu$K]")
+          r"Unlensed $T\ [\mu\mathrm{K}]$", tag="a")
     panel(mollweide(y), stem("map_observed_data.pdf"), "RdBu_r", t_lim,
-          r"observed $d$ [$\mu$K]")
+          r"Observed $d\ [\mu\mathrm{K}]$", tag="b")
     panel(mollweide(dT), stem("map_lensing_signal.pdf"), "RdBu_r", nice_lim(dT),
-          r"lensing signal $\tilde T-T$ [$\mu$K]",
-          stat=r"$\sigma_{\rm pix}=" + f"{dT.std():.1f}" + r"\,\mu$K")
+          r"Lensing signal $\tilde T-T\ [\mu\mathrm{K}]$", tag="c")
     panel(mollweide(phi_true), stem("map_true_phi.pdf"), "PuOr_r", phi_lim,
-          r"true $\phi\;[\times10^{-4},\;A_\phi=3000]$")
+          r"True $\phi\ [\times 10^{-4},\ A_\phi=3000]$", tag="d")
     panel(mollweide(phi_mean), stem("map_mean_phi.pdf"), "PuOr_r", phi_lim,
-          r"posterior mean $\langle\phi\rangle\;[\times10^{-4},\;A_\phi=3000]$",
-          stat=f"$r = {r:.2f}$")
+          r"Posterior mean $\langle\phi\rangle\ [\times 10^{-4},\ A_\phi=3000]$", tag="e")
     panel(mollweide(z), stem("map_residual_phi.pdf"), "RdBu_r", 3.0,
-          r"$(\langle\phi\rangle-\phi_{\rm true})/\sigma_\phi$",
-          stat=r"$\mathrm{sd}_{LM}(z)=" + f"{z_mode.std():.2f}$")
+          r"$(\langle\phi\rangle-\phi_{\rm true})/\sigma_\phi$", tag="f")
 
     n_used = phi_maps.shape[0]
     print("\nCAPTION FACTS (do not draw these into the panels):")
