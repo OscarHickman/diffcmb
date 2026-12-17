@@ -567,8 +567,7 @@ def build_paper_subpanels(records, n_draws, us_clpp, clpp_draws, us_cltt, tt_dra
     from matplotlib.lines import Line2D
 
     # 1. Top row: 4 abutting rank histograms spanning 7.00 in (1.0x natural scale)
-    # axes_w = 1.460 in in all four panels; height = 1.92 in
-    axes_w, h_top, bt_top, tp_top = 1.460, 1.92, 0.28, 0.08
+    axes_w, h_top, bt_top, tp_top = 1.565, 1.78, 0.20, 0.03
     bins_phi = records_bins(records, "phi_power")
     u_phi = (np.asarray([r for b in bins_phi for r in records[("phi_power",) + b]], np.int64) + 0.5) / (n_draws + 1.0)
     bins_alm = records_bins(records, "alm_power")
@@ -576,10 +575,10 @@ def build_paper_subpanels(records, n_draws, us_clpp, clpp_draws, us_cltt, tt_dra
     alm_pools = None if alm_null is None else [(alm_null[b], len(records[("alm_power",) + b])) for b in bins_alm]
 
     hist_specs = [
-        ("sbc_hist_cltt.pdf", "a", r"$C_\ell^{TT}$", ps.COL_CLTT, us_cltt, tt_draws, None, 0.50, 0.08, True),
-        ("sbc_hist_alm.pdf", "b", r"$a_{\ell m}$", ps.COL_ALM, u_alm, n_draws, alm_pools, 0.10, 0.08, False),
-        ("sbc_hist_phi.pdf", "c", r"$\phi_{LM}$", ps.COL_PHI, u_phi, n_draws, None, 0.10, 0.08, False),
-        ("sbc_hist_clpp.pdf", "d", r"$C_L^{\phi\phi}$", ps.COL_CLPP, us_clpp, clpp_draws, None, 0.10, 0.12, False),
+        ("sbc_hist_cltt.pdf", "a", r"$C_\ell^{TT}$", ps.COL_CLTT, us_cltt, tt_draws, None, 0.42, 0.04, True),
+        ("sbc_hist_alm.pdf", "b", r"$a_{\ell m}$", ps.COL_ALM, u_alm, n_draws, alm_pools, 0.04, 0.04, False),
+        ("sbc_hist_phi.pdf", "c", r"$\phi_{LM}$", ps.COL_PHI, u_phi, n_draws, None, 0.04, 0.04, False),
+        ("sbc_hist_clpp.pdf", "d", r"$C_L^{\phi\phi}$", ps.COL_CLPP, us_clpp, clpp_draws, None, 0.04, 0.08, False),
     ]
     for fname, tag, title_lbl, col, u_vec, ndr, npools, lf, rt, show_y in hist_specs:
         if u_vec is None:
@@ -598,7 +597,7 @@ def build_paper_subpanels(records, n_draws, us_clpp, clpp_draws, us_cltt, tt_dra
         ax.set_xticks([0.0, 0.25, 0.5, 0.75, 1.0])
         ax.set_xticklabels(["0", "0.25", "0.5", "0.75", "1"])
         if show_y:
-            ax.set_ylabel("Density", fontsize=9.5)
+            ax.set_ylabel("Density", fontsize=9.5, labelpad=2)
             ax.set_yticks([0.0, 0.5, 1.0, 1.5, 2.0])
         else:
             ax.set_yticks([0.0, 0.5, 1.0, 1.5, 2.0])
@@ -608,15 +607,15 @@ def build_paper_subpanels(records, n_draws, us_clpp, clpp_draws, us_cltt, tt_dra
                 fontsize=9.0, color="0.15")
         ps.save(fig, os.path.join(outdir, fname))
 
-    # Shared x-axis label strip for top row (7.00 x 0.22 in, centred over the 4 axes span)
+    # Shared x-axis label strip for top row (7.00 x 0.16 in, centred over the 4 axes span)
     total_w = 7.00
-    centre_frac = (0.50 + (7.00 - 0.12)) / 2.0 / total_w
-    fig_xl = plt.figure(figsize=(total_w, 0.22), layout="none")
+    centre_frac = (0.42 + (7.00 - 0.08)) / 2.0 / total_w
+    fig_xl = plt.figure(figsize=(total_w, 0.16), layout="none")
     fig_xl.text(centre_frac, 0.52, r"Normalised rank $u$", ha="center", va="center", fontsize=9.5)
     ps.save(fig_xl, os.path.join(outdir, "sbc_hist_xlabel.pdf"))
 
-    # Shared legend strip (7.00 x 0.26 in)
-    fig_leg = plt.figure(figsize=(total_w, 0.26), layout="none")
+    # Shared legend strip (7.00 x 0.20 in)
+    fig_leg = plt.figure(figsize=(total_w, 0.20), layout="none")
     handles = [
         Line2D([0], [0], color=ps.COL_CLTT, lw=1.5, marker="o", ms=4.2, label=r"$C_\ell^{TT}$ (Block 1)"),
         Line2D([0], [0], color=ps.COL_ALM, lw=1.5, marker="o", ms=4.2, label=r"$a_{\ell m}$ (Block 2)"),
@@ -630,8 +629,8 @@ def build_paper_subpanels(records, n_draws, us_clpp, clpp_draws, us_cltt, tt_dra
     ps.save(fig_leg, os.path.join(outdir, "sbc_legend.pdf"))
 
     # 2. Bottom row: 3 standalone panels (rank_mean_by_bin, rank_spread_by_bin, validation_power)
-    # Total width = 2.36 + 2.32 + 2.32 = 7.00 in, height = 2.24 in (1.0x natural scale!)
-    h_bot, bt_bot, tp_bot = 2.24, 0.44, 0.08
+    # Panels (e) and (f) share ONE centered x-axis label via sbc_bot_xlabel.pdf.
+    h_bot, bt_bot, tp_bot = 1.96, 0.21, 0.04
     n_blk = len(blocks)
     width = 0.72 / max(n_blk, 1)
 
@@ -639,9 +638,9 @@ def build_paper_subpanels(records, n_draws, us_clpp, clpp_draws, us_cltt, tt_dra
         ("rank_mean_by_bin.pdf", "e", r"Rank mean $\bar u$ per band", 0.5, True),
         ("rank_spread_by_bin.pdf", "f", r"Rank spread $\mathrm{sd}_u$ per band", 1.0 / np.sqrt(12.0), False),
     )):
-        w_p = 2.36 if idx_m == 0 else 2.32
-        lf = 0.56 if idx_m == 0 else 0.54
-        rt = 0.08
+        w_p = 2.36 if idx_m == 0 else 2.34
+        lf = 0.48 if idx_m == 0 else 0.52
+        rt = 0.04
         fig = plt.figure(figsize=(w_p, h_bot), layout="none")
         ax = fig.add_axes([lf / w_p, bt_bot / h_bot, (w_p - lf - rt) / w_p, (h_bot - bt_bot - tp_bot) / h_bot])
         ax.axhline(ref, color="0.50", lw=0.8, ls=":", zorder=0)
@@ -672,12 +671,11 @@ def build_paper_subpanels(records, n_draws, us_clpp, clpp_draws, us_cltt, tt_dra
         vmin, vmax = min(vals_seen), max(vals_seen)
         span = vmax - vmin
         ax.set_ylim(vmin - 0.14 * span, vmax + 0.22 * span)
-        ax.set_xlabel(r"Multipole band $\ell$ or $L$", fontsize=9.5)
-        ax.set_ylabel(ylab, fontsize=9.5)
+        ax.set_ylabel(ylab, fontsize=9.5, labelpad=2)
         ps.panel_label(ax, f"({tag})", xy=(0.04, 0.95), fontsize=9.5)
         ps.save(fig, os.path.join(outdir, fname))
 
-    # Panel (g): validation_power.pdf (2.32 x 2.24 in)
+    # Panel (g): validation_power.pdf (2.30 x 1.96 in)
     rng = np.random.default_rng(seed)
     alpha, alpha_c = 0.05, 0.05 / n_tests
     n_null = 10 * n_rep
@@ -695,7 +693,7 @@ def build_paper_subpanels(records, n_draws, us_clpp, clpp_draws, us_cltt, tt_dra
         p_mean[i] = _pwr(means, m_lim[alpha_c]), _pwr(means, m_lim[alpha])
     knee = float(np.interp(0.5, p_mean[:, 0], shifts))
 
-    w_p, lf, rt = 2.32, 0.52, 0.08
+    w_p, lf, rt = 2.30, 0.44, 0.06
     fig = plt.figure(figsize=(w_p, h_bot), layout="none")
     ax = fig.add_axes([lf / w_p, bt_bot / h_bot, (w_p - lf - rt) / w_p, (h_bot - bt_bot - tp_bot) / h_bot])
     ax.plot(shifts, p_mean[:, 0], "o-", color=ps.COL_AWARE, ms=3.5, lw=1.3,
@@ -704,13 +702,20 @@ def build_paper_subpanels(records, n_draws, us_clpp, clpp_draws, us_cltt, tt_dra
             label=r"Single band ($\alpha=0.05$)")
     ax.axhline(0.5, color="0.50", lw=0.8, ls=":", zorder=0)
     ax.axvline(knee, color="0.50", lw=0.8, ls=":", zorder=0)
-    ax.set_xlabel(r"Injected mean shift $[\sigma]$", fontsize=9.5)
-    ax.set_ylabel("Detection power", fontsize=9.5)
+    ax.set_ylabel("Detection power", fontsize=9.5, labelpad=2)
     ax.set_xlim(-0.04, 1.04)
     ax.set_ylim(-0.04, 1.08)
     ax.legend(loc="lower right", fontsize=7.5, handlelength=1.45, handletextpad=0.35)
     ps.panel_label(ax, "(g)", xy=(0.04, 0.95), fontsize=9.5)
     ps.save(fig, os.path.join(outdir, "validation_power.pdf"))
+
+    # Shared bottom x-axis label strip (7.00 x 0.16 in): one label centered across (e)+(f), one under (g)
+    x_ef_mid = 0.5 * (0.48 + (2.36 + 2.34 - 0.04))
+    x_g_mid = 2.36 + 2.34 + 0.44 + 0.5 * (2.30 - 0.44 - 0.06)
+    fig_bxl = plt.figure(figsize=(total_w, 0.16), layout="none")
+    fig_bxl.text(x_ef_mid / total_w, 0.52, r"Multipole band $\ell$ or $L$", ha="center", va="center", fontsize=9.5)
+    fig_bxl.text(x_g_mid / total_w, 0.52, r"Injected mean shift $[\sigma]$", ha="center", va="center", fontsize=9.5)
+    ps.save(fig_bxl, os.path.join(outdir, "sbc_bot_xlabel.pdf"))
 
 
 def main():

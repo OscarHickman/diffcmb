@@ -740,9 +740,18 @@ def test_fig_npe_builds_every_panel_and_reports_the_headline(tmp_path, monkeypat
     flow = tmp_path / "flow"
     _write_npe_products(flow, width=1.3)
     out = _run_fig_npe(flow, tmp_path / "out", monkeypatch, capsys)
-    for name in ("npe_width_ratio", "npe_shift", "npe_sbc_cltt", "npe_sbc_clpp", "npe_c2st"):
+    expected_sizes = {
+        "npe_width_ratio": (2.32, 1.64),
+        "npe_shift": (2.37, 1.64),
+        "npe_xlabel": (7.00, 0.16),
+        "npe_sbc_cltt": (3.53, 1.84),
+        "npe_sbc_clpp": (3.18, 1.84),
+        "npe_sbc_xlabel": (6.71, 0.16),
+        "npe_c2st": (3.55, 2.22),
+    }
+    for name, exp_sz in expected_sizes.items():
         w, h = _pdf_size_inches(tmp_path / "out" / f"{name}.pdf")
-        assert (w, h) == pytest.approx(paper_style.FIG_1COL, abs=1e-3)
+        assert (w, h) == pytest.approx(exp_sz, abs=1e-3), name
     assert (tmp_path / "out" / "npe_corr.pdf").exists()
     row = re.search(r"C_l\^TT\s+\[30,60\)\s+([\d.]+)", out)
     assert float(row.group(1)) == pytest.approx(1.3, abs=0.02)
@@ -777,7 +786,7 @@ def test_fig_npe_draws_the_per_multipole_width_only_when_saved(tmp_path, monkeyp
     _write_npe_products(flow2, width_ell=np.tile(np.r_[ramp, 2 * ramp - 1], (48, 1)))
     out = _run_fig_npe(flow2, tmp_path / "out2", monkeypatch, capsys)
     w, h = _pdf_size_inches(tmp_path / "out2" / "npe_width_ratio_ell.pdf")
-    assert (w, h) == pytest.approx(paper_style.FIG_1COL, abs=1e-3)
+    assert (w, h) == pytest.approx((2.31, 1.64), abs=1e-3)
     row = re.search(r"per multipole, \[30,60\) mean: C_l\^TT ([\d.]+), C_L\^phiphi ([\d.]+)", out)
     expect = ramp[(ell >= 30) & (ell < 60)].mean()
     assert float(row.group(1)) == pytest.approx(expect, abs=0.005)
@@ -816,9 +825,15 @@ def _run_fig_lcdm(indir, outdir, monkeypatch, capsys):
 def test_fig_lcdm_builds_every_panel_and_compares_with_planck(tmp_path, monkeypatch, capsys):
     _write_lcdm_products(tmp_path / "br")
     out = _run_fig_lcdm(tmp_path / "br", tmp_path / "out", monkeypatch, capsys)
-    for name in ("lcdm_posterior", "lcdm_chain_vs_oracle_ns", "lcdm_chain_vs_oracle_A"):
+    expected_sizes = {
+        "lcdm_posterior": (2.46, 1.83),
+        "lcdm_chain_vs_oracle_ns": (2.38, 1.83),
+        "lcdm_chain_vs_oracle_A": (2.08, 1.83),
+        "lcdm_xlabel": (6.92, 0.21),
+    }
+    for name, exp_sz in expected_sizes.items():
         w, h = _pdf_size_inches(tmp_path / "out" / f"{name}.pdf")
-        assert (w, h) == pytest.approx(paper_style.FIG_1COL, abs=1e-3)
+        assert (w, h) == pytest.approx(exp_sz, abs=1e-3), name
     p = float(re.search(r"SMICA: .*chi2_2 p ([\d.]+)", out).group(1))
     # (1.0743, 0.9649) against N((1.03, 1.05), (0.033, 0.06)): chi2 = 1.78 + 2.0
     assert p == pytest.approx(np.exp(-0.5 * (((1.0743 - 1.03) / 0.033) ** 2 + ((0.9649 - 1.05) / 0.06) ** 2)), abs=0.02)

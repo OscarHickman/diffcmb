@@ -80,7 +80,11 @@ def load(indir):
 
 
 def plot_posterior(real, outpath):
-    fig, ax = ps.fixed_1col_panel(scale_for_3col=True, left=0.68, bottom=0.59, right=0.10, top=0.09)
+    axes_w, h_p, bt, tp = 1.92, 1.83, 0.21, 0.07
+    lf, rt = 0.43, 0.11
+    w_p = lf + axes_w + rt
+    fig = plt.figure(figsize=(w_p, h_p), layout="none")
+    ax = fig.add_axes([lf / w_p, bt / h_p, axes_w / w_p, (h_p - bt - tp) / h_p])
     for m, label, col in MAPS:
         q = real[m]
         lv = hpd_levels(q["post"])
@@ -88,28 +92,32 @@ def plot_posterior(real, outpath):
             for lo, hi, alpha in ((lv[1], lv[0], 0.16), (lv[0], q["post"].max(), 0.34)):
                 ax.contourf(q["A_grid"], q["ns_grid"], q["post"].T, levels=[lo, hi], colors=[col], alpha=alpha)
         ax.contour(q["A_grid"], q["ns_grid"], q["post"].T, levels=[lv[1], lv[0]], colors=[col],
-                   linewidths=[0.9, 1.35])
-        ax.plot([], [], color=col, lw=1.35, label=label)
-    ax.plot(*PLANCK, marker="*", ms=9.5, color=ps.COL_TRUTH, ls="none", label=r"$\mathit{Planck}$ 2018")
-    ax.set_xlabel(r"$A_{30}\equiv C_{30}/C_{30}^{\rm fid}$")
-    ax.set_ylabel(r"$n_s$")
+                   linewidths=[0.85, 1.25])
+        ax.plot([], [], color=col, lw=1.25, label=label)
+    ax.plot(*PLANCK, marker="*", ms=7.2, color=ps.COL_TRUTH, ls="none", label=r"$\mathit{Planck}$ 2018")
+    ax.set_ylabel(r"$n_s$", fontsize=9.5, labelpad=2)
     a0 = real["smica"]
     sel = a0["post"].sum(1) > 1e-4 * a0["post"].sum(1).max()
     seln = a0["post"].sum(0) > 1e-4 * a0["post"].sum(0).max()
     ax.set_xlim(a0["A_grid"][sel][0], a0["A_grid"][sel][-1])
     ylo, yhi = a0["ns_grid"][seln][0], a0["ns_grid"][seln][-1]
     ax.set_ylim(ylo, yhi + 0.24 * (yhi - ylo))
-    ax.legend(loc="upper left", bbox_to_anchor=(0.13, 0.99), frameon=False, fontsize=10.2, handlelength=1.4)
-    ps.panel_label(ax, "(a)", xy=(0.03, 0.95), fontsize=13.5)
+    ax.legend(loc="upper left", bbox_to_anchor=(0.14, 0.99), frameon=False, fontsize=7.6, handlelength=1.4)
+    ps.panel_label(ax, "(a)", xy=(0.03, 0.95), fontsize=9.5)
     c = [compare_planck(real[m]) for m, *_ in MAPS]
     ps.save(fig, outpath)
     return c
 
 
-def plot_chain_vs_oracle(cal, col, label, outpath, tag="b"):
+def plot_chain_vs_oracle(cal, col, label, outpath, tag="b", show_y=True):
     """Posterior mean, chains against the oracle, in units of the oracle sd from the truth."""
     truth = 1.0 if col == 0 else 0.965  # every calibration sky's truth: A_30 = 1, n_s = NS_FID
-    fig, ax = ps.fixed_1col_panel(scale_for_3col=True, left=0.68, bottom=0.59, right=0.10, top=0.09)
+    axes_w, h_p, bt, tp = 1.85, 1.83, 0.21, 0.07
+    lf = 0.43 if show_y else 0.15
+    rt = 0.10 if show_y else 0.08
+    w_p = lf + axes_w + rt
+    fig = plt.figure(figsize=(w_p, h_p), layout="none")
+    ax = fig.add_axes([lf / w_p, bt / h_p, axes_w / w_p, (h_p - bt - tp) / h_p])
     stats = []
     lim = 0
     for e, name, marker, face in ENSEMBLES:
@@ -117,21 +125,42 @@ def plot_chain_vs_oracle(cal, col, label, outpath, tag="b"):
         x = (o[:, col] - truth) / o[:, col + 1]
         y = (r[:, col] - truth) / o[:, col + 1]
         lim = max(lim, np.abs(x).max(), np.abs(y).max())
-        ax.plot(x, y, marker, ms=4.0, color=ps.COL_AWARE, mfc=face or ps.COL_AWARE,
-                mew=0.95, ls="none", label=name.capitalize())
+        ax.plot(x, y, marker, ms=3.2, color=ps.COL_AWARE, mfc=face or ps.COL_AWARE,
+                mew=0.85, ls="none", label=name.capitalize())
         dz = y - x
         stats.append((dz.mean(), np.sqrt(np.mean(dz ** 2)), np.corrcoef(r[:, col], o[:, col])[0, 1]))
     lim = np.ceil(lim + 0.4)
-    ax.plot([-lim, lim], [-lim, lim], color="0.45", lw=0.9, ls="--", zorder=0)
+    ax.plot([-lim, lim], [-lim, lim], color="0.45", lw=0.85, ls="--", zorder=0)
     ax.set_xlim(-lim, lim)
     ax.set_ylim(-lim, lim)
-    ax.set_xlabel(rf"Oracle $\Delta {label}/\sigma_{{\rm oracle}}$")
-    ax.set_ylabel(rf"Chain $\Delta {label}/\sigma_{{\rm oracle}}$")
+    ax.set_xticks([-4, -2, 0, 2, 4])
+    ax.set_yticks([-4, -2, 0, 2, 4])
+    if show_y:
+        ax.set_ylabel(r"Chain $\Delta\theta/\sigma_{\rm oracle}$", fontsize=9.5, labelpad=2)
+    else:
+        ax.set_yticklabels([])
     if tag == "b":
-        ax.legend(loc="upper left", bbox_to_anchor=(0.13, 0.99), frameon=False, fontsize=10.5, handletextpad=0.3)
-    ps.panel_label(ax, f"({tag})", xy=(0.03, 0.95), fontsize=13.5)
+        ax.legend(loc="lower right", frameon=False, fontsize=7.6, handletextpad=0.3)
+    ps.panel_label(ax, f"({tag})", xy=(0.03, 0.95), fontsize=9.5)
+    ax.text(0.18, 0.95, rf"$\theta={label}$", transform=ax.transAxes, ha="left", va="top",
+            fontsize=8.8, color="0.10")
     ps.save(fig, outpath)
     return stats
+
+
+def plot_lcdm_xlabel(outpath):
+    w_a = 0.43 + 1.92 + 0.11
+    w_b = 0.43 + 1.85 + 0.10
+    w_c = 0.15 + 1.85 + 0.08
+    total_w = w_a + w_b + w_c
+    xa_mid = 0.43 + 0.5 * 1.92
+    xbc_mid = 0.5 * ((w_a + 0.43) + (total_w - 0.08))
+    fig = plt.figure(figsize=(total_w, 0.21), layout="none")
+    fig.text(xa_mid / total_w, 0.46, r"$A_{30}\equiv C_{30}/C_{30}^{\rm fid}$",
+             ha="center", va="center", fontsize=9.5)
+    fig.text(xbc_mid / total_w, 0.46, r"Oracle $\Delta\theta/\sigma_{\rm oracle}$",
+             ha="center", va="center", fontsize=9.5)
+    ps.save(fig, outpath)
 
 
 def main():
@@ -143,8 +172,9 @@ def main():
     os.makedirs(a.outdir, exist_ok=True)
     out = lambda name: os.path.join(a.outdir, f"{name}.pdf")  # noqa: E731
     c = plot_posterior(real, out("lcdm_posterior"))
-    s_ns = plot_chain_vs_oracle(cal, 2, r"n_s", out("lcdm_chain_vs_oracle_ns"), tag="b")
-    s_a = plot_chain_vs_oracle(cal, 0, r"A_{30}", out("lcdm_chain_vs_oracle_A"), tag="c")
+    s_ns = plot_chain_vs_oracle(cal, 2, r"n_s", out("lcdm_chain_vs_oracle_ns"), tag="b", show_y=True)
+    s_a = plot_chain_vs_oracle(cal, 0, r"A_{30}", out("lcdm_chain_vs_oracle_A"), tag="c", show_y=False)
+    plot_lcdm_xlabel(out("lcdm_xlabel"))
 
     print("\nCAPTION FACTS (do not draw these into the panels):")
     print(f"  l = {int(real['smica']['lmin'])}-{int(real['smica']['lmax_use']) - 1}; Planck 2018 at "

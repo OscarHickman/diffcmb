@@ -50,10 +50,12 @@ def _label(lo, hi):
 
 
 def plot_panel(mean, se, bins, title, tag, show_ylabel, outpath):
-    w = 2.92 if show_ylabel else 2.28
-    h = 2.72
-    left = 0.74 if show_ylabel else 0.14
-    bottom, size = 0.46, 2.05
+    size = 2.02
+    left = 0.66 if show_ylabel else 0.04
+    right = 0.03
+    bottom, top = 0.24, 0.23
+    w = left + size + right
+    h = bottom + size + top
     fig = plt.figure(figsize=(w, h), layout="none")
     ax = fig.add_axes([left / w, bottom / h, size / w, size / h])
     im = ax.imshow(mean, cmap="RdBu_r", vmin=-LIM, vmax=LIM)
@@ -71,28 +73,43 @@ def plot_panel(mean, se, bins, title, tag, show_ylabel, outpath):
         ax.set_yticks(range(N_TT), [""] * N_TT)
     ax.xaxis.set_minor_locator(plt.NullLocator())
     ax.yaxis.set_minor_locator(plt.NullLocator())
-    ax.set_xlabel(r"$C_L^{\phi\phi}$ bin", fontsize=9.5, labelpad=3)
-    ax.tick_params(which="major", top=False, right=False, length=3.0, width=0.8)
-    ax.set_title(title, fontsize=9.2, pad=5)
-    ps.panel_label(ax, f"({tag})", xy=(-0.33 if show_ylabel else -0.02, 1.11), fontsize=9.5)
+    ax.tick_params(which="major", direction="out", top=False, right=False,
+                   left=show_ylabel, length=2.8, width=0.8)
+    ax.set_title(title, fontsize=9.2, pad=4)
+    ps.panel_label(ax, f"({tag})", xy=(-0.31 if show_ylabel else -0.01, 1.095), fontsize=9.5)
     ps.save(fig, outpath)
     return im
 
 
 def plot_colorbar(outpath):
-    w, h = 0.84, 2.72
-    bottom, size = 0.46, 2.05
+    size = 2.02
+    bottom, top = 0.24, 0.23
+    w, h = 0.72, bottom + size + top
     fig = plt.figure(figsize=(w, h), layout="none")
-    cax = fig.add_axes([0.08 / w, bottom / h, 0.13 / w, size / h])
+    cax = fig.add_axes([0.05 / w, bottom / h, 0.13 / w, size / h])
     norm = plt.Normalize(vmin=-LIM, vmax=LIM)
     sm = plt.cm.ScalarMappable(cmap="RdBu_r", norm=norm)
     sm.set_array([])
     cb = fig.colorbar(sm, cax=cax)
     cb.set_ticks([-0.15, -0.10, -0.05, 0.00, 0.05, 0.10, 0.15])
     cb.ax.yaxis.set_minor_locator(plt.NullLocator())
-    cb.set_label(r"Posterior correlation $r$", fontsize=9.2, labelpad=4)
+    cb.set_label(r"Posterior correlation $r$", fontsize=9.2, labelpad=3)
     cb.ax.tick_params(labelsize=8.2, length=2.8, width=0.75, direction="out")
     cb.outline.set_linewidth(0.8)
+    ps.save(fig, outpath)
+
+
+def plot_xlabel(outpath):
+    size = 2.02
+    w_ref = 0.66 + size + 0.03
+    w_lrn = 0.04 + size + 0.03
+    w_cb = 0.72
+    total_w = w_ref + w_lrn + w_cb
+    x0 = 0.66
+    x1 = w_ref + 0.04 + size
+    fig = plt.figure(figsize=(total_w, 0.21), layout="none")
+    fig.text(0.5 * (x0 + x1) / total_w, 0.45, r"$C_L^{\phi\phi}$ bin",
+             ha="center", va="center", fontsize=9.5)
     ps.save(fig, outpath)
 
 
@@ -131,6 +148,7 @@ def main(argv=None):
     plot_panel(*lrn, bins, "Spectra-only NPE", "b", False,
                os.path.join(a.outdir, "joint_coupling_learned.pdf"))
     plot_colorbar(os.path.join(a.outdir, "joint_coupling_colorbar.pdf"))
+    plot_xlabel(os.path.join(a.outdir, "joint_coupling_xlabel.pdf"))
     n = np.asarray(vs["corr_exact"]).shape[0]
     print(f"\nCAPTION FACTS ({n} strict skies; mean per-sky posterior r +- SE; * = |r| > {K_SE:g} SE):")
     for name, (m, s) in (("reference", ref), ("learned", lrn)):
