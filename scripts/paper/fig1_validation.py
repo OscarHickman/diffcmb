@@ -294,7 +294,7 @@ def _draw_hist(ax, u, n_draws, color, label, null_pools=None):
               alpha=0.75, lw=0, label=f"{name}, 68%")
     ax.hist(u, bins=N_HIST_BINS, range=(0, 1), histtype="step", color=color,
             lw=1.4, density=True, label=label)
-    ax.axhline(1.0, color="0.45", lw=0.7, ls="--", zorder=0)
+    ax.axhline(1.0, color="0.45", lw=0.7, ls=":", zorder=0)
     ax.set_xlim(0, 1)
     ax.set_ylim(0, None)
     ax.margins(y=0.10)  # headroom: a tall first bin must never touch the frame
@@ -591,7 +591,7 @@ def build_paper_subpanels(records, n_draws, us_clpp, clpp_draws, us_cltt, tt_dra
         ax.stairs(b95[1], edges, baseline=b95[0], fill=True, color=ps.COL_NULL, alpha=0.22, lw=0)
         ax.stairs(b68[1], edges, baseline=b68[0], fill=True, color=ps.COL_NULL, alpha=0.40, lw=0)
         ax.hist(u_vec, bins=N_HIST_BINS, range=(0, 1), histtype="step", color=col, lw=1.35, density=True)
-        ax.axhline(1.0, color="0.45", lw=0.8, ls="--", zorder=0)
+        ax.axhline(1.0, color="0.45", lw=0.8, ls=":", zorder=0)
         ax.set_xlim(0.0, 1.0)
         ax.set_ylim(0.0, 2.22)
         ax.set_xticks([0.0, 0.25, 0.5, 0.75, 1.0])

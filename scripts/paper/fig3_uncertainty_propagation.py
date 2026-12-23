@@ -232,7 +232,7 @@ def plot_curves(L, sigma_post, nl_qe, cl_pp, outpath, l_eq=UNRELIABLE_L_MAX):
     comb = np.sqrt(1.0 / (1.0 / np.where(cl_pp > 0, cl_pp, np.nan)
                           + 1.0 / np.where(nl_qe > 0, nl_qe, np.nan)))
 
-    ax.axhline(1.0, color="0.45", lw=0.85, ls="--", zorder=0)
+    ax.axhline(1.0, color="0.6", lw=0.6, ls="-", zorder=0)
     ax.axvline(l_eq, color="0.45", lw=0.9, ls=":", zorder=0)
     ax.plot(L[good], (comb / prior)[good], "--", color=ps.COL_QE, lw=1.3,
             label=r"$\mathrm{QE}\oplus\mathrm{prior}$")
@@ -256,7 +256,7 @@ def plot_ratio(L, sigma_post, nl_qe, cl_pp, per_chain_var, outpath, l_eq=UNRELIA
                           + 1.0 / np.where(nl_qe > 0, nl_qe, np.nan)))
 
     fig, ax = ps.fixed_1col_panel(scale_for_3col=False, left=0.58, bottom=0.44, right=0.07, top=0.07)
-    ax.axhline(1.0, color="0.45", lw=0.85, ls="--", zorder=0)
+    ax.axhline(1.0, color="0.6", lw=0.6, ls="-", zorder=0)
     ax.axvline(l_eq, color="0.45", lw=0.9, ls=":", zorder=0)
 
     centres, vals, errs = [], [], []
@@ -285,7 +285,7 @@ def plot_ratio(L, sigma_post, nl_qe, cl_pp, per_chain_var, outpath, l_eq=UNRELIA
                     s_c.append(0.5 * (max(lo, l_eq) + hi))
                     s_v.append(float(np.sqrt(np.mean(rl[sel] ** 2))))
             if s_v:
-                ax.plot(s_c, s_v, "s--", color=ps.COL_QE, ms=3.8, lw=1.15,
+                ax.plot(s_c, s_v, "s-", color=ps.COL_TRUTH, mfc="white", ms=3.8, lw=1.0,
                         label=r"$\mathrm{rms}(\langle\phi\rangle-\phi_{\rm true})$")
                 ax.legend(loc="lower right", fontsize=7.8)
     ax.set_xlim(0, L[-1] + 2)

@@ -55,21 +55,23 @@ FIG_MAP = (_J["w2"] / 3.0 - 0.04, 1.62)
 
 # Semantic palette, fixed across all figures so a colour means the same thing
 # everywhere. Okabe-Ito derived: distinguishable in the common forms of colour
-# blindness and in greyscale print. Two families: the four Gibbs blocks (C_l^TT pink,
-# a_lm vermillion, phi blue, C_L^phiphi green; figure 1, convergence, schematic,
-# figure_npe) and the sampler comparison (aware blue, blind vermillion, figures 2-4,
-# realdata). phi/a_lm reuse the aware/blind hues, so never put both families in
-# one panel.
+# blindness and in greyscale print. House palette (writing_style/06_figures.md): ink
+# #111111, blue #0072B2, teal #007E5E, amber #C77C00, vermillion #D55E00. Two
+# families: the four Gibbs blocks (C_l^TT ink, a_lm vermillion, phi blue, C_L^phiphi
+# teal; figure 2, convergence, figure_npe) and the sampler comparison (aware blue,
+# blind grey; figures 3-4, realdata). Blue is shared on purpose: phi and the aware
+# sampler are both the joint lensing-aware result, and the two never share a panel.
+# 2026-12-21: blind was vermillion (= a_lm), C_l^TT pink and C_L^phiphi green.
 COL_AWARE = "#0072B2"     # lensing-aware joint sampler (this work)
-COL_BLIND = "#D55E00"     # lensing-blind / Commander-style baseline
+COL_BLIND = "#7F7F7F"     # lensing-blind / Commander-style baseline
 COL_PHI = "#0072B2"       # phi field
 COL_ALM = "#D55E00"       # alm field
-COL_CLPP = "#009E73"      # C_L^phiphi field (the fourth block)
-COL_CLTT = "#CC79A7"      # C_l^TT (Block 1), strict SBC panel
+COL_CLPP = "#007E5E"      # C_L^phiphi field (the fourth block)
+COL_CLTT = "#111111"      # C_l^TT (Block 1)
 COL_QE = "#555555"        # quadratic-estimator reference curve
 COL_NULL = "#BBBBBB"      # null bands, uniform expectation, reference lines
 COL_TRUTH = "#000000"
-COL_ALTMAP = "#E69F00"    # second component-separation map (PR4 SEVEM) on real data
+COL_ALTMAP = "#C77C00"    # second component-separation map (PR4 SEVEM) on real data
 
 GREY_TEXT = "0.30"
 

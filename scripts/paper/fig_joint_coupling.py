@@ -75,7 +75,6 @@ def plot_panel(mean, se, bins, title, tag, show_ylabel, outpath):
     ax.yaxis.set_minor_locator(plt.NullLocator())
     ax.tick_params(which="major", direction="out", top=False, right=False,
                    left=show_ylabel, length=2.8, width=0.8)
-    ax.set_title(title, fontsize=9.2, pad=4)
     ps.panel_label(ax, f"({tag})", xy=(-0.31 if show_ylabel else -0.01, 1.095), fontsize=9.5)
     ps.save(fig, outpath)
     return im

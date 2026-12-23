@@ -38,6 +38,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paper_style as ps  # noqa: E402
 
 ps.apply()  # installs Agg + paper rcParams before pyplot is touched
+import matplotlib.colors as mcolors  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
 from fig1_validation import N_HIST_BINS, uniform_band  # noqa: E402
 from matplotlib.ticker import MaxNLocator  # noqa: E402
@@ -186,13 +187,16 @@ def plot_sbc(sbc, block, outpath, tag="a", show_y=True):
               label="Uniform 95%")
     ax.stairs(b68[1], edges, baseline=b68[0], fill=True, color=ps.COL_NULL, alpha=0.42, lw=0,
               label="Uniform 68%")
-    shades = plt.get_cmap("viridis")(np.linspace(0.0, 0.82, sel.size))
+    # One shade of the block's own colour per band, darkest first (house palette,
+    # no colour map): the block colour already means C_l^TT or C_L^phiphi elsewhere.
+    base = np.asarray(mcolors.to_rgb(BLOCKS[block][1]))
+    shades = [tuple((1 - f) * base + f) for f in np.linspace(0.0, 0.6, sel.size)]
     for c, j in zip(shades, sel):
         u = (ranks[:, j] + 0.5) / (n_draws + 1.0)
         lo, hi = sbc["bins"][j]
         ax.hist(u, bins=N_HIST_BINS, range=(0, 1), histtype="step", density=True, color=c,
                 lw=1.15, ls=":" if lo >= BAND_EDGE_LO else "-", label=_bin_label(lo, hi))
-    ax.axhline(1.0, color="0.45", lw=0.8, ls="--", zorder=0)
+    ax.axhline(1.0, color="0.6", lw=0.6, ls="-", zorder=0)
     ax.set_xlim(0, 1)
     ax.set_ylim(0.68, 1.52)
     ax.set_xticks([0.0, 0.2, 0.4, 0.6, 0.8, 1.0])
@@ -202,9 +206,11 @@ def plot_sbc(sbc, block, outpath, tag="a", show_y=True):
         ax.set_ylabel("Density", fontsize=9.5, labelpad=2)
     else:
         ax.set_yticklabels([])
-        ax.legend(loc="upper right", ncol=3, fontsize=7.0, columnspacing=0.65, handlelength=1.25)
+    h, lab = ax.get_legend_handles_labels()
+    keep = [k for k, t in enumerate(lab) if not t.startswith("Uniform")]
+    ax.legend([h[k] for k in keep], [lab[k] for k in keep], title=label, loc="upper right",
+              ncol=2, fontsize=7.0, title_fontsize=8.0, columnspacing=0.65, handlelength=1.25)
     ps.panel_label(ax, f"({tag})", xy=(0.03, 0.95), fontsize=9.5)
-    ax.text(0.13, 0.95, label, transform=ax.transAxes, ha="left", va="top", fontsize=9.2, color="0.10")
     ps.save(fig, outpath)
 
 
