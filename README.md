@@ -13,7 +13,7 @@ The inference framework uses a four-block Gibbs sampler:
 3. **$\phi \mid a_{\ell m}, C_\ell$**: HMC sampling through a differentiable curved-sky forward lensing operator.
 4. **$C_L^{\phi\phi} \mid \phi$**: Exact inverse-Gamma draw for the lensing power spectrum.
 
-Both spectrum blocks draw from $\mathrm{InvGamma}(k_L/2 + a_0,\; b_0 + S_L/2)$, where $k_L$ is the number of *real* degrees of freedom the packed parameter vector carries at multipole $L$ and $a_0, b_0$ are the prior's shape and scale. $k_L$ is derived from the packing rather than assumed — see `CLAUDE.md`.
+Both spectrum blocks draw from $\mathrm{InvGamma}(k_L/2 + a_0,\; b_0 + S_L/2)$, where $k_L$ is the number of *real* degrees of freedom the packed parameter vector carries at multipole $L$ and $a_0, b_0$ are the prior's shape and scale. $k_L$ is derived from the packing rather than assumed — see "Parameter vector layout" in `AGENTS.md`.
 
 By default $C_L^{\phi\phi}$ carries a flat prior, which is improper: integrating it out leaves a $\phi$ marginal that is flat in $S_L$ and rising with amplitude, so the $\phi$ amplitude is constrained by the lensing likelihood alone. Pass `cl_phiphi_prior_nu` for a proper conjugate prior instead; this is required for any strict calibration statement about $C_L^{\phi\phi}$.
 
@@ -54,7 +54,7 @@ samples, logp, accepts, final_step_size = run_gibbs_chain(
     n_lfs=10,
 )
 # `samples` is (n_samples, len(model.x0)): each row packs [ln C_l, real alm, imag alm]
-# per the parameter vector layout described in the module docstrings / CLAUDE.md.
+# per the parameter vector layout described in the module docstrings and AGENTS.md.
 ```
 
 ## Running Tests
